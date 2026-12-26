@@ -61,7 +61,7 @@ function crowdMemberGeometry() {
     parts.push(b);
   };
   addBox(0.44, 0.6, 0.3, 0, 0.48, 0, 0);
-  const head = new THREE.SphereGeometry(0.13, 6, 5);
+  const head = new THREE.IcosahedronGeometry(0.13, 0);
   head.translate(0, 0.92, 0);
   head.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(head.attributes.position.count).fill(1), 1));
   parts.push(head);

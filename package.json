@@ -15,5 +15,25 @@
   },
   "devDependencies": {
     "vite": "^8.4.6"
-  }
+  },
+  "keywords": [
+    "football",
+    "soccer",
+    "game",
+    "browser-game",
+    "web-game",
+    "threejs",
+    "webgl",
+    "html5-game",
+    "mobile-game",
+    "javascript"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mohitkale/kickstorm.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mohitkale/kickstorm/issues"
+  },
+  "author": "Mohit Kale"
 }

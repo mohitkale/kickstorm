@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { TEAMS, DT, PITCH } from './core/constants.js';
-import { isTouchDevice, isLowEndDevice, pick, rand } from './core/util.js';
+import { isTouchDevice, isLowEndDevice, fxPick as pick, fxRand as rand, seedRandom } from './core/util.js';
 import { buildPitch } from './world/pitch.js';
 import { Goal } from './world/goal.js';
 import { Stadium } from './world/stadium.js';
@@ -14,6 +14,7 @@ import { Hud } from './ui/hud.js';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
+if (params.has('seed')) seedRandom(Number(params.get('seed')));
 const touch = isTouchDevice();
 const quality = params.get('quality') || (isLowEndDevice() ? 'low' : touch ? 'medium' : 'high');
 
@@ -442,7 +443,7 @@ function renderFrame(dt) {
   pitch.update(simTime);
   stadium.update(dt, simTime, colA, colB);
   rig.update(dt, match, ball);
-  renderer.render(scene, camera);
+  if (!window.__kickstorm || !window.__kickstorm.noRender) renderer.render(scene, camera);
 
   // adaptive resolution keeps phones smooth
   if (manual) return;
@@ -481,6 +482,10 @@ window.__kickstorm = {
   input,
   ball,
   rig,
+  rendererInfo() {
+    const r = renderer.info.render;
+    return { calls: r.calls, triangles: r.triangles, crowd: stadium.crowdCount, dpr: renderer.getPixelRatio(), quality };
+  },
   step(dt, n = 1) {
     for (let i = 0; i < n; i++) tick(dt);
   },

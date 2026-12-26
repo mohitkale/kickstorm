@@ -1,0 +1,32 @@
+name: Bug report
+description: Something in the game is broken or feels wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      placeholder: "1. Start a 7-a-side match on Hard\n2. Take a corner\n3. ..."
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: e.g. Pixel 7, Chrome 131 / MacBook Air, Safari 18
+    validations:
+      required: true
+  - type: dropdown
+    id: input
+    attributes:
+      label: Controls used
+      options: [Touch, Keyboard, Gamepad]
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshot or clip (optional)

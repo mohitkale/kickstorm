@@ -3,6 +3,8 @@ import { clamp, rand, dist2 } from '../core/util.js';
 import { choosePassTarget, predictBall } from './actions.js';
 
 const tmp = { x: 0, y: 0, z: 0 };
+// match clock for small, deterministic variations in positioning
+export const aiClock = { t: 0 };
 
 // Steering toward a point with arrival slow-down. Returns desired velocity into player.desired.
 export function seek(p, tx, tz, urgency = 1, arrive = 2.5) {
@@ -49,7 +51,7 @@ export function formationTarget(p, team, ball, attacking) {
   let z = s.z * W * (attacking ? 0.9 : 0.65) + ball.pos.z * (attacking ? 0.25 : 0.45);
   z = clamp(z, -W + 2, W - 2);
   // personal variation so lines never look robotic
-  z += Math.sin(p.id * 7.3 + performance.now() * 0.0003) * 1.5;
+  z += Math.sin(p.id * 7.3 + aiClock.t * 0.3) * 1.5;
   return { x: x * dir, z };
 }
 

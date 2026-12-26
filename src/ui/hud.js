@@ -89,6 +89,9 @@ export class Hud {
     this.banner.querySelector('.word').textContent = text;
     this.banner.querySelector('.who').textContent = who;
     this.banner.classList.remove('hidden');
+    this.banner.classList.remove('small');
+    clearTimeout(this.bannerTO);
+    this.bannerTO = setTimeout(() => this.banner.classList.add('small'), 1600);
     const w = this.banner.querySelector('.word');
     w.style.animation = 'none';
     void w.offsetWidth;

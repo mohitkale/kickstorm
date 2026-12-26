@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { rand } from '../core/util.js';
+import { fxRand as rand } from '../core/util.js';
 
 // One pooled particle system for confetti, fireworks, turf spray and sparks.
 class ParticlePool {

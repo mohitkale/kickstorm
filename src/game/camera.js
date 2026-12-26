@@ -83,16 +83,16 @@ export class CameraRig {
       case 'replay': {
         const prog = match.replayStep / Math.max(1, match.replayFrozen.length - 1);
         const goalSide = Math.sign(bx) || 1;
-        if (prog < 0.5) {
-          // behind the goal, looking out at the play
-          tl = new THREE.Vector3(bx, Math.max(0.5, ball.pos.y), bz);
-          tp = new THREE.Vector3(goalSide * (PITCH.halfL + 4.2), 3.2, bz * 0.25 + 1.5);
+        if (prog < 0.55) {
+          // low, close follow shot from the side
+          tl = new THREE.Vector3(bx, Math.max(0.6, ball.pos.y * 0.6), bz);
+          tp = new THREE.Vector3(bx - goalSide * 5, 4.2, bz + 11);
         } else {
-          // low tracking shot at pitch level
-          tl = new THREE.Vector3(bx, Math.max(0.6, ball.pos.y), bz);
-          tp = new THREE.Vector3(bx - goalSide * 6, 1.6, bz + 9);
+          // behind the goal as the ball comes in
+          tl = new THREE.Vector3(bx, Math.max(0.5, ball.pos.y), bz);
+          tp = new THREE.Vector3(goalSide * (PITCH.halfL + 4.2), 2.6, bz * 0.3 + 1.2);
         }
-        lam = this.modeT < 0.1 || Math.abs(prog - 0.5) < 0.02 ? 50 : 6;
+        lam = this.modeT < 0.1 || Math.abs(prog - 0.55) < 0.02 ? 50 : 5;
         break;
       }
       case 'fulltime': {

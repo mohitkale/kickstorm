@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PITCH, PLAYER, BALL, FORMATIONS, DIFFICULTY } from '../core/constants.js';
 import { clamp, rand, pick, dist2, angleDiff } from '../core/util.js';
 import { Player } from '../actors/player.js';
-import { seek, interceptPoint, formationTarget, carrierDecision, dribbleDir, randomAimZ } from './ai.js';
+import { seek, interceptPoint, formationTarget, carrierDecision, dribbleDir, randomAimZ, aiClock } from './ai.js';
 import { choosePassTarget, passVelocity, loftVelocity, shotVelocity, predictBall } from './actions.js';
 
 const KICK_DUR = 0.3;
@@ -663,6 +663,7 @@ export class Match {
 
   aiUpdate(dt) {
     const ball = this.ball;
+    aiClock.t = this.time;
     for (const team of this.teams) {
       const opp = this.other(team);
       const attacking = ball.owner ? ball.owner.team === team : ball.lastTouch ? ball.lastTouch.team === team : false;
