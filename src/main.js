@@ -419,7 +419,8 @@ function updateHud(dt) {
     const r = match.restart;
     if (match.state === 'play' && r && r.team === user && r.taker === user.active) {
       const what = r.type === 'kickoff' ? 'kick off' : r.type === 'corner' ? 'cross it in' : r.type === 'throw' ? 'throw it in' : 'restart';
-      hud.hint(touch ? `Tap PASS to ${what}` : `Press J to ${what}`);
+      const run = r.type === 'kickoff' ? (touch ? ' or just run' : ' or just run') : '';
+      hud.hint(touch ? `Tap PASS to ${what}${run}` : `Press J to ${what}${run}`);
     } else hud.hint(null);
     const showMarker = match.state === 'play' || match.state === 'kickoff';
     fx.setMarker(user.active, '#ffffff', showMarker);
@@ -500,7 +501,10 @@ window.__kickstorm = {
       if (match.state === 'replay') match.applyReplayFrame();
       for (const e of match.events) {
         counts[e.type] = (counts[e.type] || 0) + 1;
-        if (e.type === 'dive') counts[e.save ? 'diveSave' : 'diveMiss'] = (counts[e.save ? 'diveSave' : 'diveMiss'] || 0) + 1;
+        if (e.type === 'dive') {
+          counts[e.save ? 'diveSave' : 'diveMiss'] = (counts[e.save ? 'diveSave' : 'diveMiss'] || 0) + 1;
+          (counts.dives = counts.dives || []).push(match.lastDiveDebug);
+        }
         if (e.type === 'goal') goalsSeen.push({ t: match.time.toFixed(0), team: e.team, from: e.from && e.from.toFixed(0) });
       }
       handleEvents();

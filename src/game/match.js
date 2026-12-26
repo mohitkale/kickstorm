@@ -565,7 +565,11 @@ export class Match {
           seek(p, t.x, t.z, 0.4);
         }
       } else p.desired.set(0, 0, 0);
-      if (this.restart && this.restart.taker === p) p.desired.set(0, 0, 0);
+      if (this.restart && this.restart.taker === p) {
+        // at kick-off you can simply run with the ball; other restarts need a pass
+        if (this.restart.type === 'kickoff' && running) this.restart = null;
+        else p.desired.set(0, 0, 0);
+      }
     }
 
     const aimDir = st.m > 0.2 ? { x: st.x, z: st.z, has: true } : { x: p.dir.x, z: p.dir.z, has: false };
@@ -714,7 +718,7 @@ export class Match {
             p.nextThink = rand(0.18, 0.32);
             const act = carrierDecision(p, team, opp, ball, team.index === this.userTeam ? DIFFICULTY.normal : this.diff, this);
             if (act) {
-              if (act.type === 'shoot') this.shoot(p, randomAimZ(opp.keeper), rand(0.55, 0.92), Math.random() < 0.25 ? (Math.random() < 0.5 ? -0.7 : 0.7) : 0);
+              if (act.type === 'shoot') this.shoot(p, randomAimZ(opp.keeper), rand(0.42, 0.86), Math.random() < 0.25 ? (Math.random() < 0.5 ? -0.7 : 0.7) : 0);
               else if (act.type === 'pass') this.pass(p, act.target, { through: act.through, power: 0.4 });
               else if (act.type === 'cross') this.cross(p);
               else if (act.type === 'skill') this.skill(p);
@@ -871,7 +875,7 @@ export class Match {
       const k = team.keeper;
       const gx = team.goal.x;
       const s = team.goal.side; // -1 left goal, +1 right
-      const skill = team.index === this.userTeam ? 0.8 : this.diff.keeper;
+      const skill = team.index === this.userTeam ? 0.84 : this.diff.keeper;
       k.keeperSet = false;
       if (k.state === 'dive') {
         // did we reach the ball?
@@ -914,8 +918,16 @@ export class Match {
             }
             k.react = (k.react ?? this.diff.react * rand(0.7, 1.3) * (team.index === this.userTeam ? 0.7 : 1)) - dt;
             if (k.react <= 0) {
+              // where will the ball cross the keeper's own line of depth?
+              const tK = (k.pos.x - ball.pos.x) / ball.vel.x;
+              if (tK > 0.04 && tK < tLine) {
+                const atK = predictBall(ball, tK, {});
+                out.z = atK.z;
+                out.y = atK.y;
+              }
+              const tReach = tK > 0.04 && tK < tLine ? tK : tLine;
               const dz = out.z - k.pos.z;
-              const avail = Math.max(0.05, tLine - 0.05);
+              const avail = Math.max(0.05, tReach - 0.05);
               const lateralReach = 1.1 + Math.min(2.8, avail * 7.5);
               const speed = ball.vel.length();
               const hardness = clamp((speed - 14) / 20, 0, 1) * 0.5 + (Math.abs(out.z) > 2.6 ? 0.25 : 0) + (out.y > 1.8 ? 0.2 : 0);
@@ -924,7 +936,8 @@ export class Match {
                 // straight at him
                 k.setState('catch', 0.6);
                 if (Math.random() < skill + 0.15) this.scheduleCatch(k, team);
-              } else this.dive(k, team, out, tLine, willSave);
+              } else this.dive(k, team, out, tReach, willSave);
+              this.lastDiveDebug = { dz: +dz.toFixed(2), reach: +lateralReach.toFixed(2), hard: +hardness.toFixed(2), speed: +speed.toFixed(1), tReach: +tReach.toFixed(2), y: +out.y.toFixed(2), willSave };
               k.react = undefined;
             }
             continue;

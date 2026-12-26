@@ -112,7 +112,7 @@ export function shotVelocity(ball, goalX, aimZ, power, accuracy, curl = 0) {
   tz += rand(-1, 1) * err * 1.4;
   ty += rand(-0.4, 1) * err * 0.9;
   if (power > 0.97) ty += rand(0.4, 1.6);
-  const speed = 15 + power * 18;
+  const speed = 14 + power * 17;
   // pre-aim against the curl
   const spinY = curl * 9;
   const tFlight = dist / (speed * 0.92);
