@@ -8,6 +8,7 @@ export class Sound {
     this.excite = 0.15;
     this.targetExcite = 0.15;
     this.chantTimer = 6;
+    this.volume = 1;
   }
 
   init() {
@@ -20,7 +21,7 @@ export class Sound {
     const ctx = new AC();
     this.ctx = ctx;
     this.master = ctx.createGain();
-    this.master.gain.value = 0.9;
+    this.master.gain.value = 0.9 * this.volume;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16;
     comp.ratio.value = 4;
@@ -34,7 +35,12 @@ export class Sound {
 
   setMuted(m) {
     this.enabled = !m;
-    if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.05);
+    if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.9 * this.volume, this.ctx.currentTime, 0.05);
+  }
+
+  setVolume(v) {
+    this.volume = v;
+    if (this.master && this.enabled) this.master.gain.setTargetAtTime(0.9 * v, this.ctx.currentTime, 0.05);
   }
 
   _noiseBuffer(sec) {

@@ -40,6 +40,9 @@
         <div id="callout"></div>
         <div id="hint"></div>
         <div id="power"><i></i><span>POWER</span></div>
+        <div id="stamina"><i></i></div>
+        <div id="shootout" class="hidden"><div class="row" data-team="0"><b class="n"></b><span class="dots"></span></div><div class="row" data-team="1"><b class="n"></b><span class="dots"></span></div></div>
+        <div id="weather-tag"></div>
         <div id="letterbox" class="hidden"><div class="bar top"></div><div class="bar bottom"></div><div class="tag">REPLAY</div></div>
         <div id="goal-banner" class="hidden"><div class="word">GOAL!</div><div class="who"></div></div>
 
@@ -75,6 +78,9 @@
             </div>
           </div>
 
+          <div class="seg mode" data-opt="mode">
+            <button data-v="quick" class="on">Quick match</button><button data-v="cup">Cup</button><button data-v="pens">Penalties</button><button data-v="versus" class="desktop-only">2 players</button>
+          </div>
           <div class="options">
             <div class="seg" data-opt="difficulty">
               <button data-v="easy">Easy</button><button data-v="normal" class="on">Normal</button><button data-v="hard">Hard</button>
@@ -88,7 +94,7 @@
           </div>
 
           <button id="btn-play" class="cta">KICK OFF</button>
-          <button id="btn-howto" class="link">How to play</button>
+          <div class="links"><button id="btn-howto" class="link">How to play</button><button id="btn-settings" class="link">Settings</button></div>
         </div>
       </div>
 
@@ -105,6 +111,7 @@
                 <li><b>SKILL</b>: spin past defenders. Hold it while shooting to curl it.</li>
                 <li><b>SPRINT</b>: hold to run faster</li>
                 <li>Defending: <b>SHOOT</b> = tackle, <b>SKILL</b> = slide, <b>PASS</b> = switch player</li>
+                <li>Facing a penalty: point the stick left or right and tap any button to dive</li>
               </ul>
             </div>
             <div>
@@ -116,11 +123,48 @@
                 <li><b>L</b> or <b>C</b>: skill / slide</li>
                 <li><b>Shift</b>: sprint, <b>Q</b> or <b>Space</b>: switch</li>
                 <li>Gamepad: A pass, B shoot, X skill, RB sprint</li>
+                <li>2 players: P1 WASD + F pass, G shoot, H skill, Left Shift sprint. P2 arrows + , pass, . shoot, / skill, Right Shift sprint. Or two gamepads.</li>
               </ul>
             </div>
           </div>
-          <p class="tip">Tip: take your thumb off the stick while defending and your player closes down the ball for you.</p>
+          <p class="tip">Tip: take your thumb off the stick while defending and your player closes down the ball for you. Sprinting tires players out, and tackles from behind give away free kicks and penalties.</p>
           <button class="cta" data-close="howto">Got it</button>
+        </div>
+      </div>
+
+      <div id="settings" class="screen hidden">
+        <div class="menu-card narrow">
+          <h2>Settings</h2>
+          <div class="set-grid">
+            <label>Time of day</label>
+            <div class="seg" data-set="sky"><button data-v="day">Day</button><button data-v="dusk">Dusk</button><button data-v="night">Night</button><button data-v="random">Random</button></div>
+            <label>Weather</label>
+            <div class="seg" data-set="weather"><button data-v="clear">Clear</button><button data-v="rain">Rain</button><button data-v="snow">Snow</button><button data-v="random">Random</button></div>
+            <label>Help when defending</label>
+            <div class="seg" data-set="assist"><button data-v="on">On</button><button data-v="off">Off</button></div>
+            <label>Screen shake and flashes</label>
+            <div class="seg" data-set="motion"><button data-v="full">On</button><button data-v="reduced">Reduced</button></div>
+            <label>Colour-blind friendly kits</label>
+            <div class="seg" data-set="colorblind"><button data-v="off">Off</button><button data-v="on">On</button></div>
+            <label class="touch-only">Big touch buttons</label>
+            <div class="seg touch-only" data-set="bigbuttons"><button data-v="off">Off</button><button data-v="on">On</button></div>
+            <label class="touch-only">Left-handed controls</label>
+            <div class="seg touch-only" data-set="lefty"><button data-v="off">Off</button><button data-v="on">On</button></div>
+            <label>Sound</label>
+            <div class="seg" data-set="volume"><button data-v="0">Off</button><button data-v="0.5">Low</button><button data-v="1">Full</button></div>
+          </div>
+          <button class="cta" data-close="settings">Done</button>
+        </div>
+      </div>
+
+      <div id="cup" class="screen hidden">
+        <div class="menu-card narrow">
+          <div class="ft-tag">KICKSTORM CUP</div>
+          <h2 class="cup-title"></h2>
+          <div class="bracket"></div>
+          <p class="cup-msg"></p>
+          <button id="btn-cup-next" class="cta">Play the final</button>
+          <button id="btn-cup-menu" class="secondary">Main menu</button>
         </div>
       </div>
 
@@ -136,6 +180,7 @@
         <div class="menu-card narrow">
           <div class="ft-tag">FULL TIME</div>
           <div class="ft-score"><span class="h"></span><b></b><span class="a"></span></div>
+          <div class="ft-pens"></div>
           <div class="ft-result"></div>
           <table class="ft-stats"></table>
           <button id="btn-again" class="cta">Play again</button>

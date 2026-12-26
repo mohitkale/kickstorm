@@ -1,14 +1,16 @@
 import * as THREE from 'three';
-import { TEAMS, DT, PITCH } from './core/constants.js';
+import { TEAMS, DT, PITCH, BALL } from './core/constants.js';
 import { isTouchDevice, isLowEndDevice, fxPick as pick, fxRand as rand, seedRandom } from './core/util.js';
 import { buildPitch } from './world/pitch.js';
 import { Goal } from './world/goal.js';
 import { Stadium } from './world/stadium.js';
+import { Weather } from './world/weather.js';
 import { Ball } from './actors/ball.js';
 import { Effects } from './fx/effects.js';
 import { Sound } from './audio/audio.js';
 import { Input } from './game/input.js';
 import { Match } from './game/match.js';
+import { Cup } from './game/cup.js';
 import { CameraRig } from './game/camera.js';
 import { Hud } from './ui/hud.js';
 import { loadHumanAssets } from './actors/humanModel.js';
@@ -17,6 +19,7 @@ const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
 if (params.has('seed')) seedRandom(Number(params.get('seed')));
 const touch = isTouchDevice();
+document.body.classList.toggle('touch', touch);
 const quality = params.get('quality') || (isLowEndDevice() ? 'low' : touch ? 'medium' : 'high');
 
 // ---------- renderer & world ----------
@@ -39,16 +42,22 @@ const fx = new Effects(scene, quality);
 const sound = new Sound();
 const hud = new Hud();
 const input = new Input(document);
+const BASE_ROLL = BALL.rollFriction;
 
-const sel = { home: 0, away: 1, difficulty: 'normal', duration: 240, size: 7 };
+const sel = { home: 0, away: 1, difficulty: 'normal', duration: 240, size: 7, mode: 'quick' };
+const settings = { sky: 'random', weather: 'clear', assist: 'on', motion: 'full', colorblind: 'off', bigbuttons: 'off', lefty: 'off', volume: '1' };
 try {
   Object.assign(sel, JSON.parse(localStorage.getItem('kickstorm.sel') || '{}'));
+  Object.assign(settings, JSON.parse(localStorage.getItem('kickstorm.settings') || '{}'));
 } catch (e) {
   /* ignore */
 }
+if (touch && sel.mode === 'versus') sel.mode = 'quick';
 const stadium = new Stadium(scene, quality, TEAMS[sel.home], TEAMS[sel.away]);
+const weather = new Weather(scene, renderer, stadium, quality);
 
 let match = null;
+let cup = null;
 let paused = false;
 let muted = false;
 let simTime = 0;
@@ -56,6 +65,7 @@ let slowmo = 1;
 let hitStop = 0;
 const colA = new THREE.Color();
 const colB = new THREE.Color();
+const reduced = () => settings.motion === 'reduced';
 
 function resize() {
   const w = window.innerWidth;
@@ -66,6 +76,51 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 resize();
+
+// ---------- settings ----------
+function applySettings() {
+  document.body.classList.toggle('big-buttons', settings.bigbuttons === 'on');
+  document.body.classList.toggle('lefty', settings.lefty === 'on');
+  document.body.classList.toggle('reduced-motion', reduced());
+  if (!muted) sound.setVolume(Number(settings.volume));
+  for (const seg of document.querySelectorAll('[data-set]')) {
+    for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', settings[seg.dataset.set] === b.dataset.v);
+  }
+  localStorage.setItem('kickstorm.settings', JSON.stringify(settings));
+}
+for (const seg of document.querySelectorAll('[data-set]')) {
+  seg.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    settings[seg.dataset.set] = b.dataset.v;
+    applySettings();
+    if (seg.dataset.set === 'sky' || seg.dataset.set === 'weather') applyWeather(true);
+  });
+}
+
+function pickWeather() {
+  const sky = settings.sky === 'random' ? pick(['day', 'dusk', 'night', 'night']) : settings.sky;
+  const w = settings.weather === 'random' ? pick(['clear', 'clear', 'rain', 'snow']) : settings.weather;
+  return { sky, weather: w };
+}
+function applyWeather(instant) {
+  const w = pickWeather();
+  weather.set(w, instant);
+  BALL.rollFriction = BASE_ROLL * weather.ballFriction;
+}
+
+// Colour-blind friendly: if the two kits are too close in brightness, the away side wears white or black.
+function kitsFor(home, away) {
+  const lum = (c) => {
+    const k = new THREE.Color(c);
+    return 0.2126 * k.r + 0.7152 * k.g + 0.0722 * k.b;
+  };
+  if (settings.colorblind !== 'on') return [home, away];
+  if (Math.abs(lum(home.kit) - lum(away.kit)) > 0.35) return [home, away];
+  const dark = lum(home.kit) > 0.45;
+  const alt = { ...away, kit: dark ? '#101010' : '#f4f4f4', kit2: dark ? '#f4f4f4' : '#101010', shorts: dark ? '#101010' : '#f4f4f4', socks: dark ? '#101010' : '#f4f4f4', pattern: 0 };
+  return [home, alt];
+}
 
 // ---------- menu ----------
 function drawPick(id, idx) {
@@ -78,10 +133,16 @@ function refreshMenu() {
   if (sel.away === sel.home) sel.away = (sel.home + 1) % TEAMS.length;
   drawPick('#pick-home', sel.home);
   drawPick('#pick-away', sel.away);
-  for (const seg of document.querySelectorAll('.seg')) {
+  for (const seg of document.querySelectorAll('[data-opt]')) {
     const opt = seg.dataset.opt;
     for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', String(sel[opt]) === b.dataset.v);
   }
+  // in the cup the opponent is drawn for you; in 2 players the right side is player 2
+  $('#pick-away').style.visibility = sel.mode === 'cup' ? 'hidden' : 'visible';
+  $('#pick-away .tlabel').textContent = sel.mode === 'versus' ? 'PLAYER 2' : 'CPU';
+  $('#pick-home .tlabel').textContent = sel.mode === 'versus' ? 'PLAYER 1' : 'YOU';
+  $('[data-opt="duration"]').style.display = sel.mode === 'pens' ? 'none' : '';
+  $('#btn-play').textContent = sel.mode === 'cup' ? 'START THE CUP' : sel.mode === 'pens' ? 'TAKE PENALTIES' : 'KICK OFF';
   stadium.recolor(TEAMS[sel.home], TEAMS[sel.away]);
   localStorage.setItem('kickstorm.sel', JSON.stringify(sel));
   if (match && match.opts.demo && (match.opts.home !== TEAMS[sel.home] || match.opts.away !== TEAMS[sel.away] || match.size !== sel.size)) startDemo();
@@ -100,35 +161,56 @@ for (const [id, key] of [['#pick-home', 'home'], ['#pick-away', 'away']]) {
     });
   }
 }
-for (const seg of document.querySelectorAll('.seg')) {
+for (const seg of document.querySelectorAll('[data-opt]')) {
   seg.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     const opt = seg.dataset.opt;
-    sel[opt] = opt === 'difficulty' ? b.dataset.v : Number(b.dataset.v);
+    sel[opt] = opt === 'difficulty' || opt === 'mode' ? b.dataset.v : Number(b.dataset.v);
     refreshMenu();
   });
 }
-$('#btn-play').addEventListener('click', startMatch);
+$('#btn-play').addEventListener('click', () => {
+  if (sel.mode === 'cup') {
+    cup = new Cup(sel.home);
+    startMatch();
+  } else {
+    cup = null;
+    startMatch();
+  }
+});
 $('#btn-howto').addEventListener('click', () => $('#howto').classList.remove('hidden'));
+$('#btn-settings').addEventListener('click', () => $('#settings').classList.remove('hidden'));
 for (const b of document.querySelectorAll('[data-close]')) b.addEventListener('click', () => $('#' + b.dataset.close).classList.add('hidden'));
 $('#btn-pause').addEventListener('click', () => setPaused(true));
 $('#btn-resume').addEventListener('click', () => setPaused(false));
 $('#btn-quit').addEventListener('click', toMenu);
-$('#btn-again').addEventListener('click', startMatch);
+$('#btn-again').addEventListener('click', () => {
+  if (cup && cup.stage === 'out') cup = new Cup(sel.home);
+  startMatch();
+});
 $('#btn-menu').addEventListener('click', toMenu);
+$('#btn-cup-next').addEventListener('click', () => {
+  if (!cup || cup.stage === 'out' || cup.stage === 'won') cup = new Cup(sel.home);
+  startMatch();
+});
+$('#btn-cup-menu').addEventListener('click', () => {
+  cup = null;
+  toMenu();
+});
 $('#btn-mute').addEventListener('click', () => {
   muted = !muted;
   sound.setMuted(muted);
+  if (!muted) sound.setVolume(Number(settings.volume));
   $('#btn-mute').textContent = muted ? '🔇' : '🔊';
 });
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') {
-    if (match && match.state !== 'fulltime') setPaused(!paused);
+    if (match && !match.opts.demo && match.state !== 'fulltime') setPaused(!paused);
   }
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && match && match.state === 'play') setPaused(true);
+  if (document.hidden && match && !match.opts.demo && match.state === 'play') setPaused(true);
 });
 document.addEventListener('pointerdown', () => sound.init(), { once: false });
 
@@ -152,34 +234,55 @@ function startMatch() {
   sound.init();
   goFullscreen();
   if (match) match.dispose();
-  const home = TEAMS[sel.home];
-  const away = TEAMS[sel.away];
-  stadium.recolor(home, away);
+  const homeIdx = sel.home;
+  const awayIdx = cup ? cup.nextOpponent : sel.away;
+  const [home, away] = kitsFor(TEAMS[homeIdx], TEAMS[awayIdx]);
+  stadium.recolor(TEAMS[homeIdx], TEAMS[awayIdx]);
   colA.set(home.kit);
   colB.set(away.kit);
+  const versus = sel.mode === 'versus' && !touch;
+  input.setTwoPlayer(versus);
+  applyWeather(true);
   match = new Match(
     { scene, ball, goals, sound, fx, stadium, hud, camera: rig },
-    { home, away, difficulty: sel.difficulty, duration: sel.duration, size: sel.size, goldenGoal: false },
+    {
+      home,
+      away,
+      difficulty: sel.difficulty,
+      duration: sel.duration,
+      size: sel.size,
+      goldenGoal: false,
+      penaltiesOnDraw: !!cup,
+      mode: sel.mode === 'pens' ? 'shootout' : 'match',
+      twoPlayer: versus,
+      assist: settings.assist === 'on',
+    },
   );
+  match.teams[0].kitColor = home.kit;
+  match.teams[1].kitColor = away.kit;
   hud.setTeams(home, away);
   hud.show(true);
   hud.goalBanner(null);
   hud.replay(false);
+  hud.shootout(null);
+  hud.weather(weather.label.toUpperCase());
   $('#touch').classList.toggle('hidden', !touch);
-  for (const s of ['#menu', '#fulltime', '#pausemenu']) $(s).classList.add('hidden');
+  for (const s of ['#menu', '#fulltime', '#pausemenu', '#cup']) $(s).classList.add('hidden');
   paused = false;
   rig.setMode('intro');
   stadium.cheer(0, 0.6);
   stadium.cheer(1, 0.6);
   sound.crowdSwell(1, 4);
-  hud.callout(`${home.short}  VS  ${away.short}`);
+  const title = cup ? `${cup.stageName.toUpperCase()}` : sel.mode === 'pens' ? 'PENALTY SHOOTOUT' : `${home.short}  VS  ${away.short}`;
+  hud.callout(title);
   resize();
 }
 
 function toMenu() {
   paused = false;
   hud.show(false);
-  for (const s of ['#fulltime', '#pausemenu']) $(s).classList.add('hidden');
+  input.setTwoPlayer(false);
+  for (const s of ['#fulltime', '#pausemenu', '#cup']) $(s).classList.add('hidden');
   $('#menu').classList.remove('hidden');
   startDemo();
   resize();
@@ -192,6 +295,7 @@ function startDemo() {
   const away = TEAMS[sel.away];
   colA.set(home.kit);
   colB.set(away.kit);
+  BALL.rollFriction = BASE_ROLL;
   match = new Match({ scene, ball, goals, sound, fx, stadium, hud, camera: rig }, { home, away, difficulty: 'normal', duration: 1e9, size: sel.size, demo: true });
   match.toState('kickoff');
   rig.setMode('play');
@@ -205,7 +309,11 @@ const lines = {
   save: ['WHAT A SAVE!', 'DENIED!', 'FINGERTIPS!', 'BRILLIANT STOP!'],
   miss: ['SO CLOSE!', 'JUST WIDE!', 'OFF THE TARGET!'],
   post: ['OFF THE WOODWORK!', 'RATTLES THE POST!'],
+  pen: ['SCORES!', 'COOL AS YOU LIKE!', 'NO MISTAKE!'],
+  penMiss: ['SAVED!', 'MISSED!', 'DENIED!'],
 };
+const isHuman = (ti) => match && match.teams[ti] && match.teams[ti].human;
+const shake = (v) => !reduced() && rig.shake(v);
 
 function handleEvents() {
   if (!match) return;
@@ -215,9 +323,9 @@ function handleEvents() {
       case 'kick':
         sound.kick(e.power);
         if (e.power > 0.7) {
-          rig.shake(0.18 + (e.power - 0.7));
+          shake(0.18 + (e.power - 0.7));
           fx.turf(e.player.pos.x, e.player.pos.z, e.player.dir.x, e.player.dir.z, e.power);
-          hitStop = 0.05;
+          if (!reduced()) hitStop = 0.05;
         }
         break;
       case 'shot':
@@ -229,9 +337,9 @@ function handleEvents() {
         break;
       case 'ball_post':
         sound.post(e.power);
-        rig.shake(0.3);
+        shake(0.3);
         fx.sparks(ball.pos.x, ball.pos.y, ball.pos.z, '#ffffff', 24);
-        hud.callout(pick(lines.post));
+        if (match.state !== 'shootout') hud.callout(pick(lines.post));
         break;
       case 'ball_net':
         sound.net(e.power);
@@ -248,22 +356,19 @@ function handleEvents() {
         sound.goalRoar();
         sound.whistle('short');
         stadium.cheer(e.team, 1);
-        rig.shake(0.7);
-        slowmo = 0.3;
-        fx.confetti(ball.pos.x, ball.pos.z, [t.kit, t.kit2, '#ffffff']);
-        fx.confettiStands([t.kit, t.kit2, '#ffd23f']);
-        for (let i = 0; i < 6; i++)
-          setTimeout(() => fx.firework(rand(-45, 45), rand(30, 42), rand(-45, 45) * (Math.random() < 0.5 ? 1 : -1), pick([t.kit, t.kit2, '#ffd23f', '#ffffff'])), 200 + i * 380);
+        shake(0.7);
+        if (!reduced()) slowmo = 0.3;
+        celebrate(t);
         rig.setMode('goal');
         stadium.drawScreen(match.teams[0].info, match.teams[1].info, match.score[0], match.score[1], '', 'GOAL!');
-        if (navigator.vibrate && e.team === match.userTeam) navigator.vibrate([40, 40, 80]);
+        if (navigator.vibrate && isHuman(e.team)) navigator.vibrate([40, 40, 80]);
         break;
       }
       case 'save':
         stadium.cheer(e.team, 0.7);
         sound.crowdSwell(0.9, 2.2);
-        hud.callout(pick(lines.save));
-        rig.shake(0.25);
+        if (match.state !== 'shootout') hud.callout(pick(lines.save));
+        shake(0.25);
         break;
       case 'miss':
         if (e.near) {
@@ -272,7 +377,7 @@ function handleEvents() {
         }
         break;
       case 'skill':
-        if (e.player.team.index === match.userTeam) hud.toast(e.name + '!');
+        if (isHuman(e.player.team.index)) hud.toast(e.name + '!');
         sound.whoosh(0.6);
         break;
       case 'dodge':
@@ -282,8 +387,14 @@ function handleEvents() {
         break;
       case 'tackle':
         sound.kick(0.25);
-        if (e.player.team.index === match.userTeam) hud.toast(e.slide ? 'SLIDE TACKLE!' : 'WON IT!');
+        if (isHuman(e.player.team.index)) hud.toast(e.slide ? 'SLIDE TACKLE!' : 'WON IT!');
         if (e.slide) fx.turf(e.player.pos.x, e.player.pos.z, e.player.dir.x, e.player.dir.z, 1);
+        break;
+      case 'foul':
+        sound.crowdSwell(0.8, 2);
+        stadium.cheer(e.team, 0.5);
+        hud.callout(e.penalty ? 'PENALTY!' : 'FREE KICK');
+        if (e.card) setTimeout(() => hud.toast(e.card === 'second' ? 'SECOND YELLOW!' : `YELLOW CARD  #${e.player.number}`), 700);
         break;
       case 'slide':
         sound.whoosh(0.5);
@@ -295,6 +406,37 @@ function handleEvents() {
       case 'dive':
         sound.whoosh(0.7);
         break;
+      case 'guess':
+        if (isHuman(e.team)) hud.toast(e.side === 0 ? 'STAYING CENTRAL' : 'GUESS LOCKED IN');
+        break;
+      case 'penaltySet':
+        rig.setMode('penalty');
+        if (isHuman(e.team)) hud.hint(touch ? 'Aim with the stick, hold SHOOT for power' : 'Aim with the stick, hold K for power');
+        else if (isHuman(1 - e.team)) hud.hint(touch ? 'Point the stick left or right, then tap DIVE' : 'Point left or right, then press any button to dive');
+        break;
+      case 'shootoutStart':
+        hud.shootout(match.shootout.kicks, [match.teams[0].info, match.teams[1].info]);
+        hud.callout('PENALTIES!');
+        rig.setMode('penalty');
+        break;
+      case 'shootoutUpdate':
+        hud.shootout(match.shootout.kicks, [match.teams[0].info, match.teams[1].info]);
+        break;
+      case 'penResult': {
+        const t = match.teams[e.team].info;
+        hud.hint(null);
+        if (e.scored) {
+          hud.callout(pick(lines.pen));
+          sound.goalRoar();
+          stadium.cheer(e.team, 1);
+          fx.confetti(ball.pos.x, ball.pos.z, [t.kit, t.kit2], 120);
+        } else {
+          hud.callout(pick(lines.penMiss));
+          sound.crowdSwell(1, 2.5);
+          stadium.cheer(1 - e.team, 1);
+        }
+        break;
+      }
       case 'replayStart':
         hud.goalBanner(null);
         hud.replay(true);
@@ -308,22 +450,37 @@ function handleEvents() {
       case 'golden':
         hud.callout('GOLDEN GOAL!');
         break;
-      case 'fulltime':
+      case 'fulltime': {
         if (match.opts.demo) break;
+        hud.hint(null);
         setTimeout(showFullTime, 2600);
         rig.setMode('fulltime');
-        const w = match.score[0] > match.score[1] ? 0 : match.score[1] > match.score[0] ? 1 : -1;
+        const w = match.winner();
         if (w >= 0) {
           stadium.cheer(w, 1);
           sound.goalRoar();
-          const t = match.teams[w].info;
-          fx.confettiStands([t.kit, t.kit2]);
+          celebrate(match.teams[w].info, true);
         }
         hud.callout('FULL TIME');
         break;
+      }
     }
   }
   evs.length = 0;
+}
+
+function celebrate(t, big) {
+  fx.confetti(ball.pos.x, ball.pos.z, [t.kit, t.kit2, '#ffffff']);
+  fx.confettiStands([t.kit, t.kit2, '#ffd23f'], big ? 800 : 500);
+  if (reduced()) return;
+  for (let i = 0; i < (big ? 10 : 6); i++)
+    setTimeout(() => fx.firework(rand(-45, 45), rand(30, 42), rand(-45, 45) * (Math.random() < 0.5 ? 1 : -1), pick([t.kit, t.kit2, '#ffd23f', '#ffffff'])), 200 + i * 380);
+}
+
+function penText(m) {
+  if (!m.shootout || m.shootout.winner < 0) return '';
+  const k = m.shootout.kicks;
+  return `${k[0].filter(Boolean).length} - ${k[1].filter(Boolean).length} on penalties`;
 }
 
 function showFullTime() {
@@ -331,22 +488,69 @@ function showFullTime() {
   const [h, a] = match.score;
   const ht = match.teams[0].info;
   const at = match.teams[1].info;
+  const w = match.winner();
+  const pens = penText(match);
+  if (cup) {
+    const pensArr = match.shootout && match.shootout.winner >= 0 ? match.shootout.kicks.map((k) => k.filter(Boolean).length) : null;
+    cup.record([h, a], pensArr);
+    showCup();
+    hud.show(false);
+    return;
+  }
   $('#fulltime .h').textContent = ht.name;
   $('#fulltime .a').textContent = at.name;
-  $('#fulltime .ft-score b').textContent = `${h} - ${a}`;
-  $('#fulltime .ft-result').textContent = h > a ? 'You win! The stadium is bouncing.' : h < a ? 'Defeat. Run it back?' : 'A draw. Settle it with a rematch.';
+  $('#fulltime .ft-score b').textContent = match.opts.mode === 'shootout' ? pens.replace(' on penalties', '') : `${h} - ${a}`;
+  $('#fulltime .ft-pens').textContent = match.opts.mode === 'shootout' ? 'Penalty shootout' : pens;
+  const versus = match.humans.length === 2;
+  $('#fulltime .ft-result').textContent = versus
+    ? w < 0
+      ? 'A draw. Rematch?'
+      : `${(w === 0 ? ht : at).name} win! Player ${w + 1} takes the bragging rights.`
+    : w === 0
+      ? 'You win! The stadium is bouncing.'
+      : w === 1
+        ? 'Defeat. Run it back?'
+        : 'A draw. Settle it with a rematch.';
   const s = match.stats;
   const tp = s[0].poss + s[1].poss || 1;
-  const rows = [
-    ['Possession', Math.round((s[0].poss / tp) * 100) + '%', Math.round((s[1].poss / tp) * 100) + '%'],
-    ['Shots', s[0].shots, s[1].shots],
-    ['On target', s[0].onTarget, s[1].onTarget],
-    ['Passes', s[0].passes, s[1].passes],
-    ['Tackles won', s[0].tackles, s[1].tackles],
-  ];
+  const rows =
+    match.opts.mode === 'shootout'
+      ? []
+      : [
+          ['Possession', Math.round((s[0].poss / tp) * 100) + '%', Math.round((s[1].poss / tp) * 100) + '%'],
+          ['Shots', s[0].shots, s[1].shots],
+          ['On target', s[0].onTarget, s[1].onTarget],
+          ['Passes', s[0].passes, s[1].passes],
+          ['Tackles won', s[0].tackles, s[1].tackles],
+          ['Fouls', match.fouls[0], match.fouls[1]],
+        ];
   $('#fulltime .ft-stats').innerHTML = rows.map((r) => `<tr><td>${r[1]}</td><td>${r[0]}</td><td>${r[2]}</td></tr>`).join('');
   $('#fulltime').classList.remove('hidden');
   hud.show(false);
+}
+
+function showCup() {
+  const T = (i) => TEAMS[i];
+  const line = (tie, side) => {
+    const idx = side === 'a' ? tie.a : tie.b;
+    if (idx === null) return `<div class="line"><span>To be decided</span></div>`;
+    const sc = tie.score ? tie.score[side === 'a' ? 0 : 1] : '';
+    const pe = tie.pens ? ` (${tie.pens[side === 'a' ? 0 : 1]})` : '';
+    return `<div class="line ${tie.winner === idx ? 'win' : ''} ${idx === cup.user ? 'you' : ''}"><span>${T(idx).name}</span><b>${sc}${pe}</b></div>`;
+  };
+  const tie = (t, name, cls = '') => `<div class="tie ${cls}"><h4>${name}</h4>${line(t, 'a')}${line(t, 'b')}</div>`;
+  $('#cup .bracket').innerHTML = tie(cup.semis[0], 'SEMI-FINAL 1') + tie(cup.semis[1], 'SEMI-FINAL 2') + tie(cup.final, 'FINAL', 'final');
+  const title = { final: 'Into the final!', out: 'Knocked out', won: 'CHAMPIONS!' }[cup.stage] || 'The draw';
+  $('#cup .cup-title').textContent = title;
+  $('#cup .cup-msg').textContent =
+    cup.stage === 'final' ? `${T(cup.final.b).name} are waiting in the final.` : cup.stage === 'won' ? 'You lifted the Kickstorm Cup. The crowd is still singing.' : cup.stage === 'out' ? 'So close. Go again?' : '';
+  $('#btn-cup-next').textContent = cup.stage === 'final' ? 'Play the final' : cup.stage === 'semi' ? 'Play the semi-final' : 'New cup';
+  $('#cup').classList.remove('hidden');
+  if (cup.stage === 'won') {
+    const t = T(cup.user);
+    celebrate(t, true);
+    sound.goalRoar();
+  }
 }
 
 // ---------- main loop ----------
@@ -389,12 +593,16 @@ function tick(dt) {
     if (steps === 0) input.endFrame();
     handleEvents();
     if (match.state === 'replay') match.applyReplayFrame();
-    if (match.state === 'play' && rig.mode !== 'play') rig.setMode('play');
+    const penaltyCam = match.state === 'shootout' || (match.state === 'play' && match.restart && match.restart.type === 'penalty');
+    if (penaltyCam) {
+      if (rig.mode !== 'penalty') rig.setMode('penalty');
+    } else if (match.state === 'play' && rig.mode !== 'play') rig.setMode('play');
     if (match.state === 'kickoff' && rig.mode === 'intro') rig.setMode('play');
 
     if (match.userTeam >= 0) updateHud(dt);
     else {
       fx.setMarker(null, '#fff', false);
+      fx.setMarker2(null, '#fff', false);
       fx.setAim(null);
       fx.setTarget(null);
     }
@@ -412,31 +620,37 @@ function tick(dt) {
 }
 
 function updateHud(dt) {
-    const user = match.teams[match.userTeam];
-    const hasBall = ball.owner && ball.owner.team === user;
-    hud.setMode(hasBall || (match.restart && match.restart.team === user) ? 'attack' : 'defend');
-    hud.power(match.userCharge || 0);
-    hud.setClock(match.clockText());
-    const r = match.restart;
-    if (match.state === 'play' && r && r.team === user && r.taker === user.active) {
-      const what = r.type === 'kickoff' ? 'kick off' : r.type === 'corner' ? 'cross it in' : r.type === 'throw' ? 'throw it in' : 'restart';
-      const run = r.type === 'kickoff' ? (touch ? ' or just run' : ' or just run') : '';
-      hud.hint(touch ? `Tap PASS to ${what}${run}` : `Press J to ${what}${run}`);
-    } else hud.hint(null);
-    const showMarker = match.state === 'play' || match.state === 'kickoff';
-    fx.setMarker(user.active, '#ffffff', showMarker);
-    fx.setAim(match.userChargeKind === 'shoot' && ball.owner === user.active ? user.active : null, user.active.dir.x, user.active.dir.z, match.userCharge || 0);
-    fx.setTarget(match.state === 'play' && user.receiver && !ball.owner ? user.receiver : null);
-    hud.minimap(match);
-    screenTimer -= dt;
-    if (screenTimer <= 0 && match.state === 'play') {
-      screenTimer = 1;
-      stadium.drawScreen(match.teams[0].info, match.teams[1].info, match.score[0], match.score[1], match.clockText());
-    }
+  const user = match.teams[match.userTeam];
+  const hasBall = ball.owner && ball.owner.team === user;
+  const r = match.restart;
+  const facingPen = r && r.type === 'penalty' && r.team !== user;
+  hud.setMode(facingPen ? 'keeper' : hasBall || (r && r.team === user) ? 'attack' : 'defend');
+  hud.power(match.userCharge || 0);
+  hud.setClock(match.state === 'shootout' ? 'PENALTIES' : match.clockText());
+  hud.stamina(user.active && !user.active.isKeeper && match.state !== 'shootout' ? user.active.stamina : null);
+  if (match.state === 'play' && r && r.team === user && r.taker === user.active && r.type !== 'penalty') {
+    const what = { kickoff: 'kick off', corner: 'cross it in', throw: 'throw it in', freekick: 'pass, or hold SHOOT to go for goal', goalkick: 'restart' }[r.type] || 'restart';
+    const run = r.type === 'kickoff' ? ' or just run' : '';
+    hud.hint(r.type === 'freekick' ? (touch ? `Free kick: tap PASS to ${what}` : `Free kick: J to ${what.replace('SHOOT', 'K')}`) : touch ? `Tap PASS to ${what}${run}` : `Press J to ${what}${run}`);
+  } else if (!(r && r.type === 'penalty') && match.state !== 'shootout') hud.hint(null);
+  const showMarker = match.state === 'play' || match.state === 'kickoff' || match.state === 'shootout';
+  fx.setMarker(user.active, '#ffffff', showMarker);
+  const p2 = match.humans.length === 2 ? match.teams[1] : null;
+  fx.setMarker2(p2 && p2.active, '#ff4d8d', showMarker && !!p2);
+  fx.setAim(match.userChargeKind === 'shoot' && ball.owner === user.active ? user.active : null, user.active.dir.x, user.active.dir.z, match.userCharge || 0);
+  fx.setTarget(match.state === 'play' && user.receiver && !ball.owner ? user.receiver : null);
+  const so = match.state === 'shootout';
+  $('#minimap').style.visibility = so ? 'hidden' : '';
+  if (!so) hud.minimap(match);
+  if (so && match.shootout.phase !== 'aim') hud.hint(null);
+  screenTimer -= dt;
+  if (screenTimer <= 0 && match.state === 'play') {
+    screenTimer = 1;
+    stadium.drawScreen(match.teams[0].info, match.teams[1].info, match.score[0], match.score[1], match.clockText());
+  }
 }
 
 function renderFrame(dt) {
-  // render state
   if (match) {
     for (const t of match.teams) for (const p of t.players) p.render();
   }
@@ -444,6 +658,7 @@ function renderFrame(dt) {
   fx.update(dt * (match ? slowmo : 1));
   pitch.update(simTime);
   stadium.update(dt, simTime, colA, colB);
+  weather.update(dt, camera);
   rig.update(dt, match, ball);
   if (!window.__kickstorm || !window.__kickstorm.noRender) renderer.render(scene, camera);
 
@@ -466,10 +681,12 @@ function renderFrame(dt) {
 }
 
 // load the footballer body, then start; fall back to the simple model if it can't load
+applySettings();
 loadHumanAssets(quality === 'low' ? 'low' : quality === 'medium' ? 'high' : 'full')
   .catch((e) => console.warn('Footballer model unavailable, using simple players', e))
   .finally(() => {
     refreshMenu();
+    weather.set({ sky: 'dusk', weather: 'clear' }, true);
     startDemo();
     requestAnimationFrame((t) => {
       last = t;
@@ -485,11 +702,20 @@ window.__kickstorm = {
   get match() {
     return match;
   },
+  get cup() {
+    return cup;
+  },
   startMatch,
+  newCup() {
+    cup = new Cup(sel.home);
+  },
   sel,
+  settings,
   input,
   ball,
   rig,
+  weather,
+  applySettings,
   rendererInfo() {
     const r = renderer.info.render;
     return { calls: r.calls, triangles: r.triangles, crowd: stadium.crowdCount, dpr: renderer.getPixelRatio(), quality };
@@ -506,19 +732,16 @@ window.__kickstorm = {
     const goalsSeen = [];
     const counts = {};
     for (let i = 0; i < n; i++) {
+      input.update(DT);
       match.update(DT, input);
       input.endFrame();
       if (match.state === 'replay') match.applyReplayFrame();
       for (const e of match.events) {
         counts[e.type] = (counts[e.type] || 0) + 1;
-        if (e.type === 'dive') {
-          counts[e.save ? 'diveSave' : 'diveMiss'] = (counts[e.save ? 'diveSave' : 'diveMiss'] || 0) + 1;
-          (counts.dives = counts.dives || []).push(match.lastDiveDebug);
-        }
-        if (e.type === 'goal') goalsSeen.push({ t: match.time.toFixed(0), team: e.team, from: e.from && e.from.toFixed(0) });
+        if (e.type === 'goal') goalsSeen.push({ t: match.time.toFixed(0), team: e.team });
       }
       handleEvents();
     }
-    return { state: match.state, time: match.time.toFixed(0), score: match.score, stats: match.stats, goals: goalsSeen, counts };
+    return { state: match.state, time: match.time.toFixed(0), score: match.score, stats: match.stats, goals: goalsSeen, counts, shootout: match.shootout && match.shootout.kicks };
   },
 };

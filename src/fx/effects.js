@@ -115,6 +115,22 @@ export class Effects {
     this.aim.rotation.x = -Math.PI / 2;
     scene.add(this.aim);
     this.time = 0;
+    // second player's marker (local two-player)
+    this.ring2 = this.ring.clone();
+    this.ring2.material = this.ring.material.clone();
+    this.arrow2 = this.arrow.clone();
+    this.arrow2.material = this.arrow.material.clone();
+    scene.add(this.ring2, this.arrow2);
+    this.ring2.visible = this.arrow2.visible = false;
+  }
+
+  setMarker2(player, color, show) {
+    this.ring2.visible = this.arrow2.visible = !!(show && player);
+    if (!show || !player) return;
+    this.ring2.position.set(player.pos.x, 0.03, player.pos.z);
+    this.ring2.material.color.set(color);
+    this.arrow2.position.set(player.pos.x, 2.35 * player.height + Math.sin(this.time * 5 + 1) * 0.06, player.pos.z);
+    this.arrow2.material.color.set(color);
   }
 
   confetti(x, z, colors, n = 260) {

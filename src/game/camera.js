@@ -95,6 +95,20 @@ export class CameraRig {
         lam = this.modeT < 0.1 || Math.abs(prog - 0.55) < 0.02 ? 50 : 5;
         break;
       }
+      case 'penalty': {
+        // behind the penalty taker, looking at the goal
+        const r = match && match.restart;
+        const side = r ? r.team.dir : Math.sign(bx) || 1;
+        const gx = side * PITCH.halfL;
+        tl = new THREE.Vector3(gx, 1.3, 0);
+        tp = new THREE.Vector3(gx - side * (PITCH.penaltySpot + 7.5), 2.6, 1.2);
+        if (!r && match && match.shootout && match.shootout.phase !== 'aim') {
+          // follow the ball a little after the kick
+          tl.set(gx, Math.max(1, ball.pos.y), ball.pos.z * 0.6);
+        }
+        lam = this.modeT < 0.1 ? 40 : 3;
+        break;
+      }
       case 'fulltime': {
         const a = this.modeT * 0.12;
         tl = new THREE.Vector3(0, 0, 0);

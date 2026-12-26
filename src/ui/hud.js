@@ -23,6 +23,43 @@ export class Hud {
     };
     this.mode = null;
     this.toastTimer = 0;
+    this.staminaEl = $('#stamina');
+    this.staminaBar = $('#stamina i');
+    this.shootoutEl = $('#shootout');
+    this.weatherEl = $('#weather-tag');
+  }
+
+  stamina(v) {
+    if (v === null) {
+      this.staminaEl.style.display = 'none';
+      return;
+    }
+    this.staminaEl.style.display = '';
+    this.staminaBar.style.width = `${Math.round(v * 100)}%`;
+    this.staminaEl.classList.toggle('low', v < 0.2);
+  }
+
+  weather(text) {
+    this.weatherEl.textContent = text || '';
+  }
+
+  shootout(kicks, teams) {
+    if (!kicks) {
+      this.shootoutEl.classList.add('hidden');
+      return;
+    }
+    this.shootoutEl.classList.remove('hidden');
+    for (let t = 0; t < 2; t++) {
+      const row = this.shootoutEl.querySelector(`[data-team="${t}"]`);
+      row.querySelector('.n').textContent = teams[t].short;
+      const n = Math.max(5, kicks[0].length, kicks[1].length);
+      let html = '';
+      for (let i = 0; i < n; i++) {
+        const k = kicks[t][i];
+        html += `<i class="${k === undefined ? '' : k ? 'g' : 'm'}"></i>`;
+      }
+      row.querySelector('.dots').innerHTML = html;
+    }
   }
 
   setTeams(home, away) {
@@ -111,10 +148,11 @@ export class Hud {
   setMode(mode) {
     if (this.mode === mode) return;
     this.mode = mode;
-    const def = mode === 'defend';
-    this.labels.shoot.textContent = def ? 'TACKLE' : 'SHOOT';
-    this.labels.pass.textContent = def ? 'SWITCH' : 'PASS';
-    this.labels.skill.textContent = def ? 'SLIDE' : 'SKILL';
+    const def = mode === 'defend' || mode === 'keeper';
+    const keeper = mode === 'keeper';
+    this.labels.shoot.textContent = keeper ? 'DIVE' : def ? 'TACKLE' : 'SHOOT';
+    this.labels.pass.textContent = keeper ? 'DIVE' : def ? 'SWITCH' : 'PASS';
+    this.labels.skill.textContent = keeper ? 'DIVE' : def ? 'SLIDE' : 'SKILL';
     for (const k of Object.keys(this.labels)) this.labels[k].parentElement.classList.toggle('def', def);
   }
 
@@ -133,12 +171,15 @@ export class Hud {
     const X = (x) => 4 + ((x + PITCH.halfL) / PITCH.length) * (W - 8);
     const Z = (z) => 4 + ((z + PITCH.halfW) / PITCH.width) * (H - 8);
     for (const t of match.teams) {
-      g.fillStyle = t.info.kit;
+      g.fillStyle = t.kitColor || t.info.kit;
       for (const p of t.players) {
+        const active = t.human && p === t.active;
         g.beginPath();
-        g.arc(X(p.pos.x), Z(p.pos.z), p === match.userActive ? 5.5 : 3.6, 0, Math.PI * 2);
+        // team 2 draws as squares so the two sides differ by shape as well as colour
+        if (t.index === 1) g.rect(X(p.pos.x) - 3.4, Z(p.pos.z) - 3.4, 6.8, 6.8);
+        else g.arc(X(p.pos.x), Z(p.pos.z), active ? 5.5 : 3.6, 0, Math.PI * 2);
         g.fill();
-        if (p === match.userActive) {
+        if (active) {
           g.strokeStyle = '#fff';
           g.lineWidth = 2;
           g.stroke();

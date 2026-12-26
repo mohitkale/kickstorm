@@ -16,9 +16,10 @@ export function seek(p, tx, tz, urgency = 1, arrive = 2.5) {
     p.sprinting = false;
     return d;
   }
-  const max = urgency > 0.8 && d > 6 ? PLAYER.sprint : PLAYER.jog;
-  p.sprinting = urgency > 0.8 && d > 6;
-  const sp = Math.min(max, (d / arrive) * max) * p.speedMul;
+  // AI saves its legs: only sprints when it matters and it has the energy
+  p.sprinting = urgency > 0.8 && d > 6 && p.stamina > 0.18;
+  const max = p.sprinting ? p.sprintSpeed : PLAYER.jog * p.speedMul;
+  const sp = Math.min(max, (d / arrive) * max);
   p.desired.set((dx / d) * sp, 0, (dz / d) * sp);
   return d;
 }

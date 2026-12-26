@@ -40,12 +40,12 @@ export const SIM_HZ = 60;
 export const DT = 1 / SIM_HZ;
 
 export const TEAMS = [
-  { id: 'storm', name: 'Storm City', short: 'STC', kit: '#1f6bff', kit2: '#ffffff', shorts: '#0b1a44', socks: '#1f6bff', gk: '#ffd23f', crowd: ['#1f6bff', '#ffffff', '#7fb2ff'] },
-  { id: 'volt', name: 'Volt United', short: 'VOL', kit: '#f4ff1f', kit2: '#151515', shorts: '#151515', socks: '#f4ff1f', gk: '#ff3d7f', crowd: ['#f4ff1f', '#222222', '#fff9a8'] },
-  { id: 'comets', name: 'Royal Comets', short: 'RCO', kit: '#7a2cff', kit2: '#ffcf33', shorts: '#2a0d63', socks: '#ffcf33', gk: '#34e0a1', crowd: ['#7a2cff', '#ffcf33', '#c4a2ff'] },
-  { id: 'sharks', name: 'Lagoon Sharks', short: 'LAG', kit: '#00c2c7', kit2: '#ff7a1a', shorts: '#ffffff', socks: '#00c2c7', gk: '#ff2f2f', crowd: ['#00c2c7', '#ffffff', '#ff7a1a'] },
-  { id: 'falcons', name: 'Desert Falcons', short: 'DSF', kit: '#e8492f', kit2: '#ffe2b8', shorts: '#ffe2b8', socks: '#e8492f', gk: '#3fa9ff', crowd: ['#e8492f', '#ffe2b8', '#a32414'] },
-  { id: 'wolves', name: 'Neon Wolves', short: 'NWO', kit: '#25e05a', kit2: '#0a0a0a', shorts: '#0a0a0a', socks: '#25e05a', gk: '#ff9f1c', crowd: ['#25e05a', '#0a0a0a', '#b6ffc9'] },
+  { id: 'storm', pattern: 1, name: 'Storm City', short: 'STC', kit: '#1f6bff', kit2: '#ffffff', shorts: '#0b1a44', socks: '#1f6bff', gk: '#ffd23f', crowd: ['#1f6bff', '#ffffff', '#7fb2ff'] },
+  { id: 'volt', pattern: 0, name: 'Volt United', short: 'VOL', kit: '#f4ff1f', kit2: '#151515', shorts: '#151515', socks: '#f4ff1f', gk: '#ff3d7f', crowd: ['#f4ff1f', '#222222', '#fff9a8'] },
+  { id: 'comets', pattern: 3, name: 'Royal Comets', short: 'RCO', kit: '#7a2cff', kit2: '#ffcf33', shorts: '#2a0d63', socks: '#ffcf33', gk: '#34e0a1', crowd: ['#7a2cff', '#ffcf33', '#c4a2ff'] },
+  { id: 'sharks', pattern: 2, name: 'Lagoon Sharks', short: 'LAG', kit: '#00c2c7', kit2: '#ff7a1a', shorts: '#ffffff', socks: '#00c2c7', gk: '#ff2f2f', crowd: ['#00c2c7', '#ffffff', '#ff7a1a'] },
+  { id: 'falcons', pattern: 4, name: 'Desert Falcons', short: 'DSF', kit: '#e8492f', kit2: '#ffe2b8', shorts: '#ffe2b8', socks: '#e8492f', gk: '#3fa9ff', crowd: ['#e8492f', '#ffe2b8', '#a32414'] },
+  { id: 'wolves', pattern: 1, name: 'Neon Wolves', short: 'NWO', kit: '#25e05a', kit2: '#0a0a0a', shorts: '#0a0a0a', socks: '#25e05a', gk: '#ff9f1c', crowd: ['#25e05a', '#0a0a0a', '#b6ffc9'] },
 ];
 
 // Positions are fractions: x of half length toward own goal (negative = own half for team attacking +x),

@@ -141,3 +141,56 @@ button { font-family: inherit; cursor: pointer; }
 @keyframes blink { 50% { opacity: .5; } }
 @keyframes breathe { 50% { opacity: .55; } }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- v2 additions ---------- */
+.seg.mode { margin-top: 12px; flex-wrap: wrap; justify-content: center; }
+.links { display: flex; justify-content: center; gap: 18px; }
+.set-grid { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; text-align: left; margin: 10px 0 14px; font-size: 14px; font-weight: 700; }
+.set-grid .seg { justify-self: start; flex-wrap: wrap; }
+body.touch .desktop-only { display: none; }
+body:not(.touch) .touch-only { display: none; }
+#stamina { position: absolute; left: calc(12px + var(--safe-l)); top: calc(56px + var(--safe-t)); width: 120px; height: 6px; border-radius: 4px; background: rgba(0,0,0,.45); overflow: hidden; }
+#stamina i { position: absolute; inset: 0; width: 100%; background: linear-gradient(90deg, #ff3b30, #ffd23f 35%, #3df58a 70%); transition: width .2s; }
+#stamina.low i { animation: blink .6s steps(2) infinite; }
+#shootout { position: absolute; top: calc(10px + var(--safe-t)); left: 50%; transform: translateX(-50%); background: var(--glass); border-radius: 10px; padding: 6px 12px; font-weight: 900; font-size: 13px; }
+#shootout .row { display: flex; align-items: center; gap: 8px; height: 22px; }
+#shootout .n { width: 40px; }
+#shootout .dots i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 5px; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.4); }
+#shootout .dots i.g { background: #3df58a; border-color: #3df58a; }
+#shootout .dots i.m { background: #ff3b30; border-color: #ff3b30; }
+#weather-tag { position: absolute; top: calc(56px + var(--safe-t)); right: calc(12px + var(--safe-r)); font-size: 11px; font-weight: 800; letter-spacing: .08em; opacity: .7; }
+.ft-pens { font-weight: 800; color: var(--hot); margin-top: -4px; }
+.bracket { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; text-align: left; }
+.bracket .tie { background: rgba(255,255,255,.06); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.bracket .tie.final { grid-column: span 2; border: 1px solid var(--hot); }
+.bracket .tie h4 { margin: 0 0 6px; font-size: 11px; letter-spacing: .15em; opacity: .65; }
+.bracket .line { display: flex; justify-content: space-between; font-weight: 700; padding: 2px 0; }
+.bracket .line.win { color: var(--hot); }
+.bracket .line.you::after { content: ' (you)'; opacity: .6; font-weight: 600; }
+.cup-title { margin: 4px 0 0; font-style: italic; }
+.cup-msg { font-weight: 700; opacity: .85; }
+/* accessibility */
+body.big-buttons .tbtn.big { width: 118px; height: 118px; }
+body.big-buttons .tbtn[data-btn='pass'] { width: 90px; height: 90px; right: 128px; }
+body.big-buttons .tbtn[data-btn='skill'] { width: 86px; height: 86px; right: 76px; bottom: 146px; }
+body.big-buttons .tbtn.small { width: 74px; height: 74px; right: 178px; bottom: 108px; }
+body.big-buttons #buttons { width: 280px; height: 250px; }
+body.lefty #stick-zone { left: auto; right: 0; }
+body.lefty #buttons { right: auto; left: calc(14px + var(--safe-l)); transform: scaleX(-1); }
+body.lefty #buttons .tbtn span { display: inline-block; transform: scaleX(-1); }
+body.reduced-motion #ui.flash::after { display: none; }
+body.reduced-motion #goal-banner .word { animation: none; }
+
+/* pop-up screens over the menu get a solid backdrop so the menu does not show through */
+#howto, #settings { background: rgba(5, 6, 15, .88); z-index: 5; }
+#howto .menu-card, #settings .menu-card { background: #121528; }
+#settings .menu-card, #howto .menu-card { margin: auto; }
+@media (max-height: 520px) {
+  #settings .menu-card { padding: 12px 16px; }
+  #settings h2 { margin: 0 0 6px; font-size: 18px; }
+  #settings .set-grid { grid-template-columns: auto auto auto auto; column-gap: 12px; row-gap: 6px; font-size: 13px; }
+  #settings .menu-card.narrow { width: min(820px, 100%); }
+  #settings .cta { margin-top: 8px; padding: 10px; }
+  #settings .set-grid .seg { flex-wrap: nowrap; }
+  #settings .set-grid .seg button { padding: 6px 9px; }
+}

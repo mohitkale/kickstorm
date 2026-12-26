@@ -27,7 +27,7 @@ export class Player {
       skinIndex: Math.floor(Math.random() * 6),
       hairIndex: Math.floor(Math.random() * 7),
       height: this.height,
-      pattern: kitInfo.pattern || 0,
+      pattern: this.isKeeper ? 0 : kitInfo.pattern || 0,
     });
     scene.add(this.model.root);
 
@@ -48,8 +48,15 @@ export class Player {
     this.stun = 0;
     this.skillT = 0; // dodge window
     this.speedMul = opts.speedMul || 1;
+    this.stamina = 1;
     this.lean = 0;
     this.diveVel = new THREE.Vector3();
+  }
+
+  // sprinting gets slower as the legs tire
+  get sprintSpeed() {
+    const k = clamp(this.stamina * 2.5, 0, 1);
+    return (PLAYER.jog * 1.08 + (PLAYER.sprint - PLAYER.jog * 1.08) * k) * this.speedMul;
   }
 
   get dir() {
@@ -73,7 +80,10 @@ export class Player {
     if (this.controlCooldown > 0) this.controlCooldown -= dt;
     if (this.skillT > 0) this.skillT -= dt;
 
-    const maxSpeed = (this.sprinting ? PLAYER.sprint : PLAYER.jog) * this.speedMul;
+    const maxSpeed = this.sprinting ? this.sprintSpeed : PLAYER.jog * this.speedMul;
+    const moving = Math.hypot(this.vel.x, this.vel.z);
+    if (this.sprinting && moving > PLAYER.jog * 0.9) this.stamina = Math.max(0, this.stamina - dt * 0.085);
+    else this.stamina = Math.min(1, this.stamina + dt * (moving < 2 ? 0.07 : 0.035));
     let target = this.desired;
     if (frozen) target = new THREE.Vector3();
 
