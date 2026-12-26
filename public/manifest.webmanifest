@@ -1,0 +1,11 @@
+{
+  "name": "Kickstorm",
+  "short_name": "Kickstorm",
+  "description": "Fast 3D arcade football for phone and laptop browsers.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#05060f",
+  "theme_color": "#0b0f24",
+  "icons": [{ "src": "./favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

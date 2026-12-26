@@ -1,0 +1,163 @@
+import * as THREE from 'three';
+import { PLAYER, PITCH } from '../core/constants.js';
+import { clamp, dampAngle, rand } from '../core/util.js';
+import { PlayerModel } from './playerModel.js';
+
+let uid = 0;
+
+export class Player {
+  constructor(scene, team, index, slot, kitInfo, opts = {}) {
+    this.id = uid++;
+    this.team = team; // team object
+    this.index = index;
+    this.role = slot.role;
+    this.isKeeper = slot.role === 'GK';
+    this.slot = slot;
+    this.number = this.isKeeper ? 1 : [0, 4, 5, 8, 6, 7, 9, 10, 11][index] || index + 2;
+    this.height = rand(0.95, 1.06) * (this.isKeeper ? 1.04 : 1);
+    this.model = new PlayerModel({
+      kit: this.isKeeper ? kitInfo.gk : kitInfo.kit,
+      kit2: kitInfo.kit2,
+      shorts: this.isKeeper ? '#151515' : kitInfo.shorts,
+      socks: this.isKeeper ? kitInfo.gk : kitInfo.socks,
+      number: this.number,
+      isKeeper: this.isKeeper,
+      skinIndex: Math.floor(Math.random() * 6),
+      hairIndex: Math.floor(Math.random() * 7),
+      height: this.height,
+    });
+    scene.add(this.model.root);
+
+    this.pos = new THREE.Vector3();
+    this.vel = new THREE.Vector3();
+    this.heading = 0; // radians, 0 = facing +z
+    this.desired = new THREE.Vector3(); // desired velocity from AI or user
+    this.sprinting = false;
+    this.state = 'run';
+    this.stateT = 0;
+    this.stateDur = 0;
+    this.phase = Math.random() * 6;
+    this.variant = 0;
+    this.kickSide = 1;
+    this.dive = 0;
+    this.lockT = 0; // cannot act while > 0
+    this.controlCooldown = 0; // cannot take the ball while > 0
+    this.stun = 0;
+    this.skillT = 0; // dodge window
+    this.speedMul = opts.speedMul || 1;
+    this.lean = 0;
+    this.diveVel = new THREE.Vector3();
+  }
+
+  get dir() {
+    return { x: Math.sin(this.heading), z: Math.cos(this.heading) };
+  }
+
+  setState(state, dur = 0, extra = {}) {
+    this.state = state;
+    this.stateT = 0;
+    this.stateDur = dur;
+    Object.assign(this, extra);
+  }
+
+  get busy() {
+    return this.state === 'kick' || this.state === 'slide' || this.state === 'fallen' || this.state === 'dive' || this.state === 'skill' || this.state === 'header';
+  }
+
+  update(dt, frozen = false) {
+    this.stateT += dt;
+    if (this.lockT > 0) this.lockT -= dt;
+    if (this.controlCooldown > 0) this.controlCooldown -= dt;
+    if (this.skillT > 0) this.skillT -= dt;
+
+    const maxSpeed = (this.sprinting ? PLAYER.sprint : PLAYER.jog) * this.speedMul;
+    let target = this.desired;
+    if (frozen) target = new THREE.Vector3();
+
+    if (this.state === 'slide') {
+      // momentum carries the slide
+      this.vel.multiplyScalar(Math.exp(-2.2 * dt));
+      if (this.stateT > this.stateDur) this.setState('fallen', 0.7);
+    } else if (this.state === 'fallen') {
+      this.vel.multiplyScalar(Math.exp(-6 * dt));
+      if (this.stateT > this.stateDur) this.setState('run');
+    } else if (this.state === 'dive') {
+      this.vel.copy(this.diveVel);
+      if (this.stateT > (this.diveHold || 0.3)) this.diveVel.multiplyScalar(Math.exp(-7 * dt));
+      if (this.stateT > this.stateDur) this.setState('run');
+    } else if (this.state === 'celebrate' || this.state === 'dejected') {
+      const tv = target.clone();
+      const l = tv.length();
+      if (l > maxSpeed) tv.multiplyScalar(maxSpeed / l);
+      this.vel.lerp(tv, 1 - Math.exp(-4 * dt));
+    } else {
+      // accelerate toward desired velocity
+      const tv = target.clone();
+      const l = tv.length();
+      const cap = this.state === 'kick' ? maxSpeed * 0.45 : this.state === 'skill' ? maxSpeed * 1.1 : maxSpeed;
+      if (l > cap) tv.multiplyScalar(cap / l);
+      const dv = tv.sub(this.vel);
+      const acc = PLAYER.accel * dt * (this.state === 'kick' ? 0.5 : 1);
+      const dl = dv.length();
+      if (dl > acc) dv.multiplyScalar(acc / dl);
+      this.vel.add(dv);
+      if ((this.state === 'kick' || this.state === 'skill' || this.state === 'header' || this.state === 'catch') && this.stateT > this.stateDur) this.setState('run');
+    }
+
+    this.pos.addScaledVector(this.vel, dt);
+    // stay inside the stadium floor
+    this.pos.x = clamp(this.pos.x, -PITCH.halfL - 4, PITCH.halfL + 4);
+    this.pos.z = clamp(this.pos.z, -PITCH.halfW - 3, PITCH.halfW + 3);
+
+    const sp = Math.hypot(this.vel.x, this.vel.z);
+    if (sp > 0.3 && this.state !== 'dive' && this.state !== 'skill' && !this.faceLock) {
+      this.heading = dampAngle(this.heading, Math.atan2(this.vel.x, this.vel.z), PLAYER.turnRate, dt);
+    }
+    if (this.faceLock) {
+      this.heading = dampAngle(this.heading, this.faceLock, 10, dt);
+    }
+    // stride frequency grows with speed
+    this.phase += dt * (sp < 0.3 ? 3 : 4.2 + sp * 1.05);
+    this.speed = sp;
+  }
+
+  render() {
+    const m = this.model;
+    m.root.position.set(this.pos.x, 0, this.pos.z);
+    let rot = this.heading;
+    if (this.state === 'skill') rot += this.variant === 0 ? clamp(this.stateT / this.stateDur, 0, 1) * Math.PI * 2 : 0;
+    m.root.rotation.y = rot;
+    let animState = this.state;
+    if (this.isKeeper && this.state === 'run' && this.speed < 2.2 && this.keeperSet) animState = 'keeperReady';
+    m.pose({
+      state: animState,
+      t: this.stateDur ? this.stateT / this.stateDur : this.stateT,
+      phase: this.phase,
+      speed: this.speed,
+      lean: this.lean,
+      side: this.kickSide,
+      dive: this.dive,
+      variant: this.variant,
+    });
+  }
+
+  // replay snapshot
+  snapshot() {
+    return [this.pos.x, this.pos.z, this.heading, this.state, this.stateT, this.stateDur, this.phase, this.speed, this.kickSide, this.dive, this.variant, this.keeperSet ? 1 : 0];
+  }
+
+  applySnapshot(s) {
+    this.pos.x = s[0];
+    this.pos.z = s[1];
+    this.heading = s[2];
+    this.state = s[3];
+    this.stateT = s[4];
+    this.stateDur = s[5];
+    this.phase = s[6];
+    this.speed = s[7];
+    this.kickSide = s[8];
+    this.dive = s[9];
+    this.variant = s[10];
+    this.keeperSet = !!s[11];
+  }
+}

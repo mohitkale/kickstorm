@@ -1,0 +1,129 @@
+import * as THREE from 'three';
+import { PITCH } from '../core/constants.js';
+import { clamp, damp } from '../core/util.js';
+
+// Broadcast-style camera with goal, replay and intro shots, plus trauma-based shake.
+export class CameraRig {
+  constructor(camera) {
+    this.cam = camera;
+    this.look = new THREE.Vector3();
+    this.pos = new THREE.Vector3(0, 30, 40);
+    this.trauma = 0;
+    this.flip = false;
+    this.mode = 'intro';
+    this.modeT = 0;
+    this.zoom = 1;
+    this.orbit = 0;
+  }
+
+  setMode(m) {
+    if (this.mode !== m) {
+      this.mode = m;
+      this.modeT = 0;
+    }
+  }
+
+  shake(amount) {
+    this.trauma = Math.min(1, this.trauma + amount);
+  }
+
+  resize(aspect) {
+    const hfov = (58 * Math.PI) / 180;
+    let v = 2 * Math.atan(Math.tan(hfov / 2) / aspect);
+    v = clamp(v, (30 * Math.PI) / 180, (70 * Math.PI) / 180);
+    this.cam.fov = (v * 180) / Math.PI;
+    this.portrait = aspect < 1;
+    this.cam.aspect = aspect;
+    this.cam.updateProjectionMatrix();
+  }
+
+  update(dt, match, ball) {
+    this.modeT += dt;
+    const c = this.cam;
+    const bx = ball.pos.x;
+    const bz = ball.pos.z;
+    let tl;
+    let tp;
+    let lam = 4;
+    switch (this.mode) {
+      case 'intro': {
+        const t = this.modeT;
+        const a = -1.1 + t * 0.34;
+        const r = 44 - t * 4;
+        tl = new THREE.Vector3(0, 0, 0);
+        tp = new THREE.Vector3(Math.sin(a) * r, 15 - t * 1.5, Math.cos(a) * r * 0.8);
+        lam = 30;
+        break;
+      }
+      case 'play':
+      default: {
+        const nearGoal = clamp((Math.abs(bx) - PITCH.halfL * 0.55) / (PITCH.halfL * 0.45), 0, 1);
+        const z = this.portrait ? 1.35 : 1;
+        const lx = clamp(bx * 0.93, -PITCH.halfL + 6, PITCH.halfL - 6);
+        const lz = clamp(bz * 0.55 - 1.5, -PITCH.halfW * 0.5, PITCH.halfW * 0.35);
+        tl = new THREE.Vector3(lx, 0.5, lz);
+        const h = (12.5 - nearGoal * 1.5) * z;
+        const d = (21 - nearGoal * 2.5) * z;
+        tp = new THREE.Vector3(lx - Math.sign(bx) * nearGoal * 3, h, lz + d);
+        lam = 3.2;
+        break;
+      }
+      case 'goal': {
+        const s = match.lastScorer;
+        const sp = s ? s.pos : ball.pos;
+        this.orbit += dt * 0.55;
+        const a = this.orbit;
+        tl = new THREE.Vector3(sp.x, 1.2, sp.z);
+        tp = new THREE.Vector3(sp.x + Math.sin(a) * 6.5, 2.2 + Math.sin(this.modeT) * 0.4, sp.z + Math.cos(a) * 6.5);
+        lam = this.modeT < 0.2 ? 30 : 3;
+        break;
+      }
+      case 'replay': {
+        const prog = match.replayStep / Math.max(1, match.replayFrozen.length - 1);
+        const goalSide = Math.sign(bx) || 1;
+        if (prog < 0.5) {
+          // behind the goal, looking out at the play
+          tl = new THREE.Vector3(bx, Math.max(0.5, ball.pos.y), bz);
+          tp = new THREE.Vector3(goalSide * (PITCH.halfL + 9), 4.5, bz * 0.25);
+        } else {
+          // low tracking shot at pitch level
+          tl = new THREE.Vector3(bx, Math.max(0.6, ball.pos.y), bz);
+          tp = new THREE.Vector3(bx - goalSide * 6, 1.6, bz + 9);
+        }
+        lam = this.modeT < 0.1 || Math.abs(prog - 0.5) < 0.02 ? 50 : 6;
+        break;
+      }
+      case 'fulltime': {
+        const a = this.modeT * 0.12;
+        tl = new THREE.Vector3(0, 0, 0);
+        tp = new THREE.Vector3(Math.sin(a) * 40, 14, Math.cos(a) * 30);
+        lam = 2;
+        break;
+      }
+      case 'menu': {
+        const a = this.modeT * 0.07;
+        tl = new THREE.Vector3(0, 2, 0);
+        tp = new THREE.Vector3(Math.sin(a) * 42, 11 + Math.sin(this.modeT * 0.2) * 3, Math.cos(a) * 30);
+        lam = 2;
+        break;
+      }
+    }
+    this.look.x = damp(this.look.x, tl.x, lam * 1.2, dt);
+    this.look.y = damp(this.look.y, tl.y, lam * 1.2, dt);
+    this.look.z = damp(this.look.z, tl.z, lam * 1.2, dt);
+    this.pos.x = damp(this.pos.x, tp.x, lam, dt);
+    this.pos.y = damp(this.pos.y, tp.y, lam, dt);
+    this.pos.z = damp(this.pos.z, tp.z, lam, dt);
+    c.position.copy(this.pos);
+    // shake
+    this.trauma = Math.max(0, this.trauma - dt * 1.4);
+    const s = this.trauma * this.trauma;
+    if (s > 0) {
+      const t = performance.now() * 0.001;
+      c.position.x += Math.sin(t * 61) * s * 0.9;
+      c.position.y += Math.sin(t * 47 + 1) * s * 0.6;
+      c.position.z += Math.sin(t * 53 + 2) * s * 0.5;
+    }
+    c.lookAt(this.look);
+  }
+}

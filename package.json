@@ -1,0 +1,19 @@
+{
+  "name": "kickstorm",
+  "version": "0.1.0",
+  "description": "Kickstorm: a fast, juicy 3D arcade football game for mobile and desktop browsers.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  }
+}
