@@ -11,6 +11,7 @@ import { Input } from './game/input.js';
 import { Match } from './game/match.js';
 import { CameraRig } from './game/camera.js';
 import { Hud } from './ui/hud.js';
+import { loadHumanAssets } from './actors/humanModel.js';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -464,14 +465,20 @@ function renderFrame(dt) {
   }
 }
 
-refreshMenu();
-startDemo();
-requestAnimationFrame((t) => {
-  last = t;
-  frame(t);
-  $('#loading').classList.add('done');
-  setTimeout(() => $('#loading').classList.add('hidden'), 600);
-});
+// load the footballer body, then start; fall back to the simple model if it can't load
+loadHumanAssets(quality === 'low' ? 'low' : quality === 'medium' ? 'high' : 'full')
+  .catch((e) => console.warn('Footballer model unavailable, using simple players', e))
+  .finally(() => {
+    refreshMenu();
+    startDemo();
+    requestAnimationFrame((t) => {
+      last = t;
+      frame(t);
+      $('#loading').classList.add('done');
+      setTimeout(() => $('#loading').classList.add('hidden'), 600);
+      window.__kickstormReady = true;
+    });
+  });
 
 // test hook for automated checks (no effect on play)
 window.__kickstorm = {
@@ -486,6 +493,9 @@ window.__kickstorm = {
   rendererInfo() {
     const r = renderer.info.render;
     return { calls: r.calls, triangles: r.triangles, crowd: stadium.crowdCount, dpr: renderer.getPixelRatio(), quality };
+  },
+  renderOnly() {
+    renderer.render(scene, camera);
   },
   step(dt, n = 1) {
     for (let i = 0; i < n; i++) tick(dt);

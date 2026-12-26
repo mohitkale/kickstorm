@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { PLAYER, PITCH } from '../core/constants.js';
 import { clamp, dampAngle, rand } from '../core/util.js';
 import { PlayerModel } from './playerModel.js';
+import { HumanModel, humanReady } from './humanModel.js';
 
 let uid = 0;
 
@@ -15,7 +16,8 @@ export class Player {
     this.slot = slot;
     this.number = this.isKeeper ? 1 : [0, 4, 5, 8, 6, 7, 9, 10, 11][index] || index + 2;
     this.height = rand(0.95, 1.06) * (this.isKeeper ? 1.04 : 1);
-    this.model = new PlayerModel({
+    const Model = humanReady() ? HumanModel : PlayerModel;
+    this.model = new Model({
       kit: this.isKeeper ? kitInfo.gk : kitInfo.kit,
       kit2: kitInfo.kit2,
       shorts: this.isKeeper ? '#151515' : kitInfo.shorts,
@@ -25,6 +27,7 @@ export class Player {
       skinIndex: Math.floor(Math.random() * 6),
       hairIndex: Math.floor(Math.random() * 7),
       height: this.height,
+      pattern: kitInfo.pattern || 0,
     });
     scene.add(this.model.root);
 
