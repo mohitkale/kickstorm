@@ -206,6 +206,7 @@ $('#btn-mute').addEventListener('click', () => {
 });
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') {
+    if (controlsOpen) return;
     if (match && !match.opts.demo && match.state !== 'fulltime') setPaused(!paused);
   }
 });
@@ -213,6 +214,34 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && match && !match.opts.demo && match.state === 'play') setPaused(true);
 });
 document.addEventListener('pointerdown', () => sound.init(), { once: false });
+
+// controls card: shown before the first kick-off, and any time from the ? button
+let controlsOpen = false;
+function showControls(beforeKickoff) {
+  if (!match || match.opts.demo) return;
+  document.body.classList.toggle('duo', match.humans.length === 2);
+  $('#btn-controls-ok').textContent = beforeKickoff ? 'Got it, kick off' : 'Back to the game';
+  $('#controls').classList.remove('hidden');
+  controlsOpen = true;
+  paused = true;
+}
+function hideControls() {
+  $('#controls').classList.add('hidden');
+  controlsOpen = false;
+  paused = false;
+  localStorage.setItem('kickstorm.controlsSeen', '1');
+}
+$('#btn-controls-ok').addEventListener('click', hideControls);
+$('#btn-help').addEventListener('click', () => {
+  if (controlsOpen) hideControls();
+  else showControls(false);
+});
+window.addEventListener('keydown', (e) => {
+  if (controlsOpen && (e.code === 'Enter' || e.code === 'Space' || e.code === 'Escape')) {
+    e.preventDefault();
+    hideControls();
+  }
+});
 
 function setPaused(p) {
   paused = p;
@@ -273,6 +302,11 @@ function startMatch() {
   stadium.cheer(0, 0.6);
   stadium.cheer(1, 0.6);
   sound.crowdSwell(1, 4);
+  // first time, or new to two players: show the controls before kick-off
+  const seen = localStorage.getItem('kickstorm.controlsSeen');
+  const seenDuo = localStorage.getItem('kickstorm.duoSeen');
+  if (!seen || (versus && !seenDuo)) showControls(true);
+  if (versus) localStorage.setItem('kickstorm.duoSeen', '1');
   const title = cup ? `${cup.stageName.toUpperCase()}` : sel.mode === 'pens' ? 'PENALTY SHOOTOUT' : `${home.short}  VS  ${away.short}`;
   hud.callout(title);
   resize();
@@ -280,6 +314,8 @@ function startMatch() {
 
 function toMenu() {
   paused = false;
+  controlsOpen = false;
+  $('#controls').classList.add('hidden');
   hud.show(false);
   input.setTwoPlayer(false);
   for (const s of ['#fulltime', '#pausemenu', '#cup']) $(s).classList.add('hidden');
@@ -632,7 +668,7 @@ function updateHud(dt) {
     const what = { kickoff: 'kick off', corner: 'cross it in', throw: 'throw it in', freekick: 'pass, or hold SHOOT to go for goal', goalkick: 'restart' }[r.type] || 'restart';
     const run = r.type === 'kickoff' ? ' or just run' : '';
     hud.hint(r.type === 'freekick' ? (touch ? `Free kick: tap PASS to ${what}` : `Free kick: J to ${what.replace('SHOOT', 'K')}`) : touch ? `Tap PASS to ${what}${run}` : `Press J to ${what}${run}`);
-  } else if (!(r && r.type === 'penalty') && match.state !== 'shootout') hud.hint(null);
+  } else if (!(r && r.type === 'penalty') && match.state !== 'shootout') hud.hint(match.state === 'play' && !r ? coachHint(user, hasBall) : null);
   const showMarker = match.state === 'play' || match.state === 'kickoff' || match.state === 'shootout';
   fx.setMarker(user.active, '#ffffff', showMarker);
   const p2 = match.humans.length === 2 ? match.teams[1] : null;
@@ -648,6 +684,20 @@ function updateHud(dt) {
     screenTimer = 1;
     stadium.drawScreen(match.teams[0].info, match.teams[1].info, match.score[0], match.score[1], match.clockText());
   }
+}
+
+// Short reminders of the buttons while you play, until you have passed and shot a few times.
+let learnt = localStorage.getItem('kickstorm.learnt') === '1';
+function coachHint(user, hasBall) {
+  if (match.humans.length !== 1) return null;
+  const s = match.stats[match.userTeam];
+  if (!learnt && s.passes >= 3 && s.shots >= 2) {
+    learnt = true;
+    localStorage.setItem('kickstorm.learnt', '1');
+  }
+  if (learnt && match.time > 25) return null;
+  if (touch) return hasBall ? 'Tap PASS  ·  hold SHOOT, let go to shoot  ·  SKILL to dodge' : 'SHOOT to tackle  ·  SKILL to slide  ·  PASS to switch player';
+  return hasBall ? '[J] pass   [K] hold to shoot   [L] skill   [Shift] sprint' : '[K] tackle   [L] slide   [Q] switch player   [Shift] sprint';
 }
 
 function renderFrame(dt) {

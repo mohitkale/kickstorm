@@ -247,11 +247,18 @@ export class PlayerModel {
     } else if (s.state === 'fallen') {
       const t = clamp(s.t, 0, 1);
       const down = t < 0.25 ? t / 0.25 : t > 0.75 ? (1 - t) / 0.25 : 1;
-      this.body.rotation.x = 1.4 * down;
-      this.body.position.y = -0.7 * down;
-      la.sh.rotation.x = -1.2 * down;
-      ra.sh.rotation.x = -1.2 * down;
-      ll.knee.rotation.x = 0.8 * down;
+      // tumble forward onto the turf: the body pivots at the feet, so lift it by its own
+      // thickness to lie on top of the grass instead of sinking through it
+      this.body.rotation.x = 1.38 * down;
+      this.body.position.y = 0.13 * down;
+      sp.rotation.x = -0.25 * down;
+      this.head.rotation.x = -0.45 * down;
+      la.sh.rotation.x = -1.5 * down;
+      ra.sh.rotation.x = -1.1 * down;
+      la.elbow.rotation.x = -0.9 * down;
+      ra.elbow.rotation.x = -1.2 * down;
+      ll.knee.rotation.x = 0.7 * down;
+      rl.knee.rotation.x = 0.25 * down;
     } else if (s.state === 'dive') {
       // keeper dive: s.dive = -1 left, +1 right (in keeper's local x), s.variant = height 0..1
       const t = clamp(s.t, 0, 1);
@@ -261,7 +268,8 @@ export class PlayerModel {
       const hgt = s.variant || 0.3;
       this.body.rotation.z = -d * lerp(1.3, 1.45, hgt) * up;
       this.body.position.x = d * 0.3 * up;
-      this.body.position.y = (hgt * 0.9 * Math.sin(t * Math.PI) - land * 0.5) * up - 0.25 * up;
+      // rise with the dive height, then land lying on the grass (never below it)
+      this.body.position.y = (hgt * 0.9 * Math.sin(t * Math.PI) * (1 - land * 0.6) - 0.1 - 0.12 * (1 - land)) * up;
       for (const a of this.arms) {
         a.sh.rotation.x = 0;
         a.sh.rotation.z = a.side * 0.1 - d * 2.6 * up;

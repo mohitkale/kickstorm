@@ -32,6 +32,7 @@
           <span id="clock">00:00</span>
         </div>
         <div class="top-right">
+          <button id="btn-help" class="icon-btn" aria-label="Show controls">?</button>
           <button id="btn-mute" class="icon-btn" aria-label="Mute sound">🔊</button>
           <button id="btn-pause" class="icon-btn" aria-label="Pause">❚❚</button>
         </div>
@@ -129,6 +130,33 @@
           </div>
           <p class="tip">Tip: take your thumb off the stick while defending and your player closes down the ball for you. Sprinting tires players out, and tackles from behind give away free kicks and penalties.</p>
           <button class="cta" data-close="howto">Got it</button>
+        </div>
+      </div>
+
+      <div id="controls" class="screen hidden">
+        <div class="menu-card narrow">
+          <h2>Controls</h2>
+          <div class="keys desktop-only solo-keys">
+            <div class="krow"><span class="cap wide">W A S D</span><span class="or">or</span><span class="cap wide">← ↑ ↓ →</span><b>Move</b></div>
+            <div class="krow"><span class="cap">J</span><b>Pass</b><em>tap for a ground pass, hold for a lofted ball or cross</em></div>
+            <div class="krow"><span class="cap">K</span><b>Shoot</b><em>hold to power up, let go to shoot. Aim with the arrows</em></div>
+            <div class="krow"><span class="cap">L</span><b>Skill</b><em>spin past a defender. Hold while shooting to curl it</em></div>
+            <div class="krow"><span class="cap wide">Shift</span><b>Sprint</b></div>
+            <div class="krow sub">Without the ball: <span class="cap">K</span> tackle, <span class="cap">L</span> slide, <span class="cap">Q</span> switch player</div>
+          </div>
+          <div class="keys desktop-only duo-keys">
+            <div class="krow"><b>Player 1</b><span class="cap wide">W A S D</span> move, <span class="cap">F</span> pass, <span class="cap">G</span> shoot, <span class="cap">H</span> skill, <span class="cap wide">L Shift</span> sprint, <span class="cap">R</span> switch</div>
+            <div class="krow"><b>Player 2</b><span class="cap wide">← ↑ ↓ →</span> move, <span class="cap">,</span> pass, <span class="cap">.</span> shoot, <span class="cap">/</span> skill, <span class="cap wide">R Shift</span> sprint, <span class="cap">M</span> switch</div>
+          </div>
+          <div class="keys touch-only">
+            <div class="krow"><span class="cap wide">Left thumb</span><b>Move</b><em>touch anywhere on the left half and slide</em></div>
+            <div class="krow"><span class="cap wide">PASS</span><b>Pass</b><em>tap for a ground pass, hold for a lofted ball</em></div>
+            <div class="krow"><span class="cap wide">SHOOT</span><b>Shoot</b><em>hold to power up, let go to shoot</em></div>
+            <div class="krow"><span class="cap wide">SKILL</span><b>Skill</b><em>spin past a defender</em></div>
+            <div class="krow sub">Without the ball the buttons become TACKLE, SLIDE and SWITCH</div>
+          </div>
+          <p class="tip">Penalties: aim with the stick and hold shoot. As the keeper, point left or right and press any button to dive.</p>
+          <button id="btn-controls-ok" class="cta">Got it, kick off</button>
         </div>
       </div>
 

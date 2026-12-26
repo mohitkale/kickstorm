@@ -202,7 +202,9 @@ export class HumanModel {
     mesh.add(bones[0]);
     mesh.updateMatrixWorld(true);
     mesh.bind(new THREE.Skeleton(bones));
-    mesh.frustumCulled = true;
+    // a skinned mesh keeps the bounds of its first pose, so a dive or slide could be culled
+    // as if off screen; 14 players are cheap enough to always draw
+    mesh.frustumCulled = false;
     this.scaleGroup.add(mesh);
     this.mesh = mesh;
 

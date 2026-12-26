@@ -194,3 +194,25 @@ body.reduced-motion #goal-banner .word { animation: none; }
   #settings .set-grid .seg { flex-wrap: nowrap; }
   #settings .set-grid .seg button { padding: 6px 9px; }
 }
+
+/* controls card shown before the first kick-off and from the ? button */
+#controls { background: rgba(5, 6, 15, .7); z-index: 6; }
+#controls .menu-card { background: #121528; margin: auto; }
+#controls h2 { margin: 0 0 10px; font-style: italic; }
+.keys { display: grid; gap: 8px; text-align: left; margin: 6px 0 10px; }
+.krow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 14px; }
+.krow b { min-width: 52px; }
+.krow em { font-style: normal; opacity: .7; font-size: 13px; }
+.krow.sub { opacity: .85; font-size: 13px; }
+.krow .or { opacity: .6; font-size: 12px; }
+.cap { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 7px; background: #f4f4f8; color: #10121f; font-weight: 900; font-size: 13px; box-shadow: 0 3px 0 #9aa0b8; }
+.cap.wide { min-width: 64px; }
+body.duo .solo-keys, body:not(.duo) .duo-keys { display: none !important; }
+#hint .cap { height: 24px; min-width: 24px; font-size: 12px; margin: 0 2px; vertical-align: middle; box-shadow: 0 2px 0 #9aa0b8; text-shadow: none; }
+@media (max-height: 520px) {
+  #controls .menu-card { padding: 12px 18px; }
+  .keys { gap: 5px; }
+  .krow { font-size: 13px; }
+}
+#hint { width: fit-content; max-width: calc(100% - 32px); margin: 0 auto; padding: 6px 14px; border-radius: 999px; background: rgba(5, 6, 15, .6); }
+#hint.show { opacity: 1; animation: none; }

@@ -109,7 +109,9 @@ export class Hud {
   hint(text) {
     if (this._hint === text) return;
     this._hint = text;
-    this.hintEl.textContent = text || '';
+    // [K] in a hint draws a key cap
+    const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    this.hintEl.innerHTML = text ? esc(text).replace(/\[([^\]]+)\]/g, '<span class="cap">$1</span>') : '';
     this.hintEl.classList.toggle('show', !!text);
   }
 
