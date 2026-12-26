@@ -4,32 +4,38 @@
 
 **Fast, loud, 3D arcade football that runs in any browser, on your phone or your laptop.**
 
-Skill moves, power shots that curl, keepers that fly, a crowd that jumps when you score, and a slow-motion replay of every goal. No install, no account, no downloads.
+Lifelike footballers, skill moves, power shots that curl, keepers that fly, a crowd that jumps when you score, and a slow-motion replay of every goal. No install, no account.
+
+### [▶ Play now in your browser](https://mohitkale.github.io/kickstorm/)
 
 [![MIT licence](https://img.shields.io/badge/licence-MIT-ffd23f.svg)](LICENSE)
 [![Built with three.js](https://img.shields.io/badge/built%20with-three.js-000000.svg?logo=three.js)](https://threejs.org)
 [![Mobile friendly](https://img.shields.io/badge/mobile-touch%20controls-1f6bff.svg)](#controls)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-25e05a.svg)](CONTRIBUTING.md)
 
-<img src="docs/media/gameplay.gif" alt="Kickstorm gameplay: a skill move past a defender, a power shot into the top corner, and the goal celebration" width="720" />
+<img src="docs/media/goal.jpg" alt="Kickstorm: a striker celebrates a goal in front of a packed night-time stadium" width="720" />
 
 </div>
 
 ## Features
 
+- **Lifelike footballers**: skinned human bodies with faces, hair and varied builds and skin tones, animated from real walking and running gait data, with lean, banking and an athletic ready stance
+- **Five ways to play**: quick match, the Kickstorm Cup (semi-final and final, with penalties if it is level), a penalty shootout, and two players on one keyboard
+- **Proper football**: 5-a-side or 7-a-side, kick-offs, throw-ins, corners, goal kicks, crosses, headers, fouls, yellow cards, free kicks with a wall, and penalties
+- **Skill and power**: hold to charge shots, aim with the stick, curl it with the skill button, roulette and step-over dodges, slide tackles, and stamina that drains when you sprint
+- **Penalties your way**: a behind-the-taker camera; pick your corner as the taker, or guess a side and dive as the keeper
+- **Weather and time of day**: day, dusk or night under the floodlights, in clear skies, rain (the ball skids) or snow (the ball slows)
 - **Full 3D stadium** with an animated crowd of thousands, Mexican waves, phone flashes, floodlights, scrolling ad boards and big screens
-- **Proper football**: 5-a-side or 7-a-side, kick-offs, throw-ins, corners, goal kicks, crosses and headers
-- **Skill and power**: hold to charge shots, aim with the stick, curl it with the skill button, roulette and step-over dodges, slide tackles
-- **Smart opponents**: teams press, cover, make runs in behind and pick passes; goalkeepers position, dive, catch and parry
 - **Big goal moments**: slow motion, camera shake, confetti, fireworks, a roaring crowd and an instant replay from two angles
+- **Smart opponents**: teams press, cover, make runs in behind and pick passes; goalkeepers position, dive, catch and parry
 - **Ball physics** with air drag, curl (Magnus effect), bounces, the woodwork and springy nets that bulge
 - **Plays anywhere**: touch stick and buttons on phones and tablets, keyboard on laptops, and gamepads
-- **Light and fast**: no asset downloads at all. Every model, texture and sound is generated in code, and the resolution adapts to keep phones smooth
+- **Accessibility**: colour-blind friendly kits, reduced screen shake and flashes, big touch buttons, left-handed controls, defending help and volume
 - **Six original teams** with their own kits and fans: Storm City, Volt United, Royal Comets, Lagoon Sharks, Desert Falcons and Neon Wolves
 
-| Menu with a live match behind it | Goal celebration | Instant replay | Phone controls |
+| Match night | Penalty shootout | Snow at midday | Phone controls |
 | --- | --- | --- | --- |
-| <img src="docs/media/menu.jpg" alt="Main menu" width="220" /> | <img src="docs/media/goal.jpg" alt="Goal celebration" width="220" /> | <img src="docs/media/replay.jpg" alt="Replay" width="220" /> | <img src="docs/media/phone.jpg" alt="Phone touch controls" width="220" /> |
+| <img src="docs/media/gameplay.jpg" alt="Open play at night" width="220" /> | <img src="docs/media/penalty.jpg" alt="Penalty shootout in the rain" width="220" /> | <img src="docs/media/snow.jpg" alt="Daytime match in the snow" width="220" /> | <img src="docs/media/phone.jpg" alt="Phone touch controls" width="220" /> |
 
 ## Play it
 
@@ -40,7 +46,7 @@ npm install
 npm run dev
 ```
 
-Open the address it prints. To try it on your phone, open the **Network** address shown by `npm run dev` while your phone is on the same Wi-Fi.
+Open the address it prints, or just [play the hosted version](https://mohitkale.github.io/kickstorm/). To try it on your phone, open the **Network** address shown by `npm run dev` while your phone is on the same Wi-Fi.
 
 `npm run build` creates a static site in `dist/` that you can host anywhere (GitHub Pages, Netlify, Cloudflare Pages, any web server).
 
@@ -55,8 +61,19 @@ Open the address it prints. To try it on your phone, open the **Network** addres
 | Sprint | SPRINT | Shift | RB |
 | Tackle / slide / switch player (defending) | SHOOT / SKILL / PASS | K / L / J or Q | B / X / A |
 | Pause | ❚❚ | Esc or P | |
+| Penalty as keeper: pick a side, then dive | Stick + any button | Direction + any action key | Stick + any button |
 
-When you are defending and take your thumb off the stick, your player closes down the ball for you, so phone play never feels like a fight with the controls.
+When you are defending and take your thumb off the stick, your player closes down the ball for you, so phone play never feels like a fight with the controls. You can turn this off in Settings.
+
+**Two players on one keyboard** (pick *2 players* on the menu):
+
+| Action | Player 1 | Player 2 |
+| --- | --- | --- |
+| Move | WASD | Arrow keys |
+| Pass / Shoot / Skill | F / G / H | , / . / / (or numpad 1 / 2 / 3) |
+| Sprint / Switch | Left Shift / R | Right Shift / M (or numpad 0) |
+
+Two gamepads also work: each pad drives one player.
 
 ## How it is built
 
@@ -65,9 +82,9 @@ Kickstorm is plain JavaScript on top of [three.js](https://threejs.org), bundled
 ```
 src/
   core/     pitch size, teams, formations, difficulty, helpers
-  world/    pitch, goals and nets, stadium, crowd shader, lights
-  actors/   player model and procedural animation, movement, ball physics
-  game/     match rules, team AI, pass and shot maths, camera, input
+  world/    pitch, goals and nets, stadium, crowd shader, lights, weather
+  actors/   skinned footballer, gait-curve animation, movement, ball physics
+  game/     match rules, fouls, penalties, cup, team AI, shot maths, camera, input
   audio/    crowd, kicks, net and whistle synthesised with Web Audio
   fx/       particles, ball trail, markers
   ui/       HUD and styles
@@ -85,16 +102,14 @@ A few details that make it feel good:
 
 Good places to jump in:
 
-- Penalty shootout mode
-- Local two-player on one keyboard or two gamepads
-- Online play over WebRTC
-- Tournament mode with a bracket
-- Weather (rain, snow) and a day-time stadium
-- Player stamina and fouls with free kicks
-- Accessibility options: colour-blind kit presets, bigger buttons, reduced motion
+- **Online play.** Two browsers can play each other over WebRTC, but they first need a small server to find each other (matchmaking and signalling) and one side has to run the match. Kickstorm is a static site with no server, so this is the biggest open piece of work
+- Motion-captured animation for kicks, tackles and celebrations
+- Commentary and chants
+- More teams, kits and stadiums
+- Season or league mode
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to get started, and open an [issue](https://github.com/mohitkale/kickstorm/issues/new/choose) with ideas or bugs.
 
 ## Credits and licence
 
-Made by [Mohit Kale](https://github.com/mohitkale). Code and generated content are released under the [MIT licence](LICENSE). Kickstorm uses no third-party art or audio; see [ASSETS.md](ASSETS.md). All teams, sponsors and players are fictional.
+Made by [Mohit Kale](https://github.com/mohitkale). Code and generated content are released under the [MIT licence](LICENSE). The footballer bodies are built from the CC0 [MakeHuman](https://github.com/makehumancommunity) base mesh with the script in `tools/human`; everything else (textures, crowd, sound) is generated in code. See [ASSETS.md](ASSETS.md). All teams, sponsors and players are fictional.
