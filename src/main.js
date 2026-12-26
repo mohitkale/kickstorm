@@ -199,7 +199,7 @@ function startDemo() {
 const lines = {
   long: ['WHAT A STRIKE!', 'FROM DISTANCE!', 'ROCKET!', 'UNSTOPPABLE!'],
   header: ['THUNDERING HEADER!', 'HEADED HOME!'],
-  normal: ['GOAL!', 'CLINICAL!', 'BACK OF THE NET!', 'IT\'S IN!'],
+  normal: ['CLINICAL!', 'BACK OF THE NET!', 'WHAT A FINISH!', 'BURIED IT!'],
   save: ['WHAT A SAVE!', 'DENIED!', 'FINGERTIPS!', 'BRILLIANT STOP!'],
   miss: ['SO CLOSE!', 'JUST WIDE!', 'OFF THE TARGET!'],
   post: ['OFF THE WOODWORK!', 'RATTLES THE POST!'],
@@ -242,8 +242,7 @@ function handleEvents() {
         const t = team.info;
         hud.setScore(match.score[0], match.score[1], e.team);
         const big = e.from > 22 ? 'long' : e.header ? 'header' : 'normal';
-        hud.goalBanner(e.ownGoal ? 'OWN GOAL!' : 'GOAL!', `${e.scorer ? '#' + e.scorer.number + '  ' : ''}${t.name.toUpperCase()}`);
-        setTimeout(() => match && match.state === 'goal' && hud.callout(pick(lines[big])), 900);
+        hud.goalBanner(e.ownGoal ? 'OWN GOAL!' : 'GOAL!', `${e.ownGoal ? '' : pick(lines[big]) + '   '}${e.scorer ? '#' + e.scorer.number + ' ' : ''}${t.name.toUpperCase()}`);
         sound.goalRoar();
         sound.whistle('short');
         stadium.cheer(e.team, 1);
@@ -254,7 +253,6 @@ function handleEvents() {
         for (let i = 0; i < 6; i++)
           setTimeout(() => fx.firework(rand(-45, 45), rand(30, 42), rand(-45, 45) * (Math.random() < 0.5 ? 1 : -1), pick([t.kit, t.kit2, '#ffd23f', '#ffffff'])), 200 + i * 380);
         rig.setMode('goal');
-        rig.orbit = Math.atan2(rig.pos.x - e.scorer.pos.x, rig.pos.z - e.scorer.pos.z);
         stadium.drawScreen(match.teams[0].info, match.teams[1].info, match.score[0], match.score[1], '', 'GOAL!');
         if (navigator.vibrate && e.team === match.userTeam) navigator.vibrate([40, 40, 80]);
         break;
@@ -355,10 +353,17 @@ let acc = 0;
 let frameTimes = [];
 let screenTimer = 0;
 
+const manual = params.has('manual'); // frame-by-frame stepping for capture tools
+
 function frame(now) {
+  if (manual) return;
   requestAnimationFrame(frame);
-  let dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  tick(dt);
+}
+
+function tick(dt) {
   simTime += dt;
   input.update(dt);
 
@@ -440,6 +445,7 @@ function renderFrame(dt) {
   renderer.render(scene, camera);
 
   // adaptive resolution keeps phones smooth
+  if (manual) return;
   frameTimes.push(dt);
   if (frameTimes.length > 90) {
     const avg = frameTimes.reduce((a, b) => a + b, 0) / frameTimes.length;
@@ -475,6 +481,9 @@ window.__kickstorm = {
   input,
   ball,
   rig,
+  step(dt, n = 1) {
+    for (let i = 0; i < n; i++) tick(dt);
+  },
   // fast-forward the simulation without rendering (used by the automated play tests)
   simulate(seconds) {
     const n = Math.round(seconds / DT);

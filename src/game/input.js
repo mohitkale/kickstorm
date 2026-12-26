@@ -78,7 +78,11 @@ export class Input {
       ts.ox = e.clientX;
       ts.oy = e.clientY;
       ts.x = ts.y = 0;
-      zone.setPointerCapture(e.pointerId);
+      try {
+        zone.setPointerCapture(e.pointerId);
+      } catch (err) {
+        /* synthetic or already released pointer */
+      }
       showAt(e.clientX, e.clientY);
       knob.style.transform = 'translate(0px,0px)';
       e.preventDefault();
@@ -117,7 +121,11 @@ export class Input {
       const ids = new Set();
       el.addEventListener('pointerdown', (e) => {
         ids.add(e.pointerId);
-        el.setPointerCapture(e.pointerId);
+        try {
+          el.setPointerCapture(e.pointerId);
+        } catch (err) {
+          /* ignore */
+        }
         el.classList.add('down');
         this._set(name, 't', true);
         if (navigator.vibrate) navigator.vibrate(8);

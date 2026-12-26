@@ -71,11 +71,13 @@ export class CameraRig {
       case 'goal': {
         const s = match.lastScorer;
         const sp = s ? s.pos : ball.pos;
-        this.orbit += dt * 0.55;
-        const a = this.orbit;
-        tl = new THREE.Vector3(sp.x, 1.2, sp.z);
-        tp = new THREE.Vector3(sp.x + Math.sin(a) * 6.5, 2.2 + Math.sin(this.modeT) * 0.4, sp.z + Math.cos(a) * 6.5);
-        lam = this.modeT < 0.2 ? 30 : 3;
+        // stay on the pitch side of the scorer so the stands are the backdrop
+        const base = Math.atan2(-sp.x, -sp.z + 6);
+        const a = base + Math.sin(this.modeT * 0.5) * 0.7;
+        tl = new THREE.Vector3(sp.x, 1.1, sp.z);
+        const r = 5.5 + this.modeT * 0.4;
+        tp = new THREE.Vector3(sp.x + Math.sin(a) * r, 1.8 + this.modeT * 0.25, sp.z + Math.cos(a) * r);
+        lam = this.modeT < 0.15 ? 40 : 4;
         break;
       }
       case 'replay': {
@@ -84,7 +86,7 @@ export class CameraRig {
         if (prog < 0.5) {
           // behind the goal, looking out at the play
           tl = new THREE.Vector3(bx, Math.max(0.5, ball.pos.y), bz);
-          tp = new THREE.Vector3(goalSide * (PITCH.halfL + 9), 4.5, bz * 0.25);
+          tp = new THREE.Vector3(goalSide * (PITCH.halfL + 4.2), 3.2, bz * 0.25 + 1.5);
         } else {
           // low tracking shot at pitch level
           tl = new THREE.Vector3(bx, Math.max(0.6, ball.pos.y), bz);

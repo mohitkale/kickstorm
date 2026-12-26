@@ -175,8 +175,8 @@ export class Stadium {
       // position offset from pitch edge, rotation, length, crowd team
       { x: 0, z: Wd + 7.5, rot: -Math.PI / 2, len: sideLen, team: 2 },
       { x: 0, z: -(Wd + 7.5), rot: Math.PI / 2, len: sideLen, team: 2 },
-      { x: -(L + 8), z: 0, rot: 0, len: endLen, team: 0 },
-      { x: L + 8, z: 0, rot: Math.PI, len: endLen, team: 1 },
+      { x: -(L + 8), z: 0, rot: Math.PI, len: endLen, team: 0 },
+      { x: L + 8, z: 0, rot: 0, len: endLen, team: 1 },
     ];
     this.fascias = [];
     const fill = quality === 'low' ? 0.55 : quality === 'medium' ? 0.8 : 0.95;
@@ -235,7 +235,22 @@ export class Stadium {
     }
 
     // corner towers close the bowl
-    const cornerMat = new THREE.MeshStandardMaterial({ color: 0x23262f, roughness: 0.9 });
+    const winC = document.createElement('canvas');
+    winC.width = 128;
+    winC.height = 128;
+    const wg = winC.getContext('2d');
+    wg.fillStyle = '#3a3f4d';
+    wg.fillRect(0, 0, 128, 128);
+    for (let y = 8; y < 128; y += 21)
+      for (let x = 6; x < 128; x += 16) {
+        wg.fillStyle = Math.random() < 0.65 ? '#ffe2a8' : '#20232c';
+        wg.fillRect(x, y, 9, 10);
+      }
+    const winTex = new THREE.CanvasTexture(winC);
+    winTex.colorSpace = THREE.SRGBColorSpace;
+    winTex.wrapS = winTex.wrapT = THREE.RepeatWrapping;
+    winTex.repeat.set(3, 2);
+    const cornerMat = new THREE.MeshStandardMaterial({ color: 0x8a90a0, roughness: 0.8, map: winTex, emissive: 0xffffff, emissiveMap: winTex, emissiveIntensity: 0.35 });
     const stripMat = new THREE.MeshBasicMaterial({ color: 0x9fb3ff });
     for (const sx of [-1, 1])
       for (const sz of [-1, 1]) {
