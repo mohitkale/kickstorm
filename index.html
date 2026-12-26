@@ -17,8 +17,8 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <script type="module" crossorigin src="./assets/index-BW9j5YBK.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CaygwGiF.css">
+    <script type="module" crossorigin src="./assets/index-C4wDBPZm.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-7XSXecxW.css">
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -38,6 +38,13 @@
           <button id="btn-pause" class="icon-btn" aria-label="Pause">❚❚</button>
         </div>
         <canvas id="minimap" width="184" height="116"></canvas>
+        <div id="coach" class="hidden">
+          <div class="c-step"></div>
+          <div class="c-title"></div>
+          <div class="c-text"></div>
+          <div class="c-praise"></div>
+          <button id="btn-coach-skip" class="c-skip">Skip</button>
+        </div>
         <div id="toast"></div>
         <div id="callout"></div>
         <div id="hint"></div>
@@ -55,7 +62,6 @@
             <button class="tbtn big" data-btn="shoot"><span>SHOOT</span></button>
             <button class="tbtn" data-btn="pass"><span>PASS</span></button>
             <button class="tbtn" data-btn="skill"><span>SKILL</span></button>
-            <button class="tbtn small" data-btn="sprint"><span>SPRINT</span></button>
           </div>
         </div>
       </div>
@@ -96,7 +102,7 @@
           </div>
 
           <button id="btn-play" class="cta">KICK OFF</button>
-          <div class="links"><button id="btn-howto" class="link">How to play</button><button id="btn-settings" class="link">Settings</button></div>
+          <div class="links"><button id="btn-train" class="link strong">Training</button><button id="btn-howto" class="link">How to play</button><button id="btn-settings" class="link">Settings</button></div>
         </div>
       </div>
 
@@ -111,7 +117,7 @@
                 <li><b>SHOOT</b>: hold to power up, let go to shoot. Point the stick where you want it.</li>
                 <li><b>PASS</b>: tap for a ground pass, hold for a lofted ball or cross</li>
                 <li><b>SKILL</b>: spin past defenders. Hold it while shooting to curl it.</li>
-                <li><b>SPRINT</b>: hold to run faster</li>
+                <li><b>Sprint</b>: push your thumb all the way to the edge of the ring</li>
                 <li>Defending: <b>SHOOT</b> = tackle, <b>SKILL</b> = slide, <b>PASS</b> = switch player</li>
                 <li>Facing a penalty: point the stick left or right and tap any button to dive</li>
               </ul>
@@ -150,7 +156,7 @@
             <div class="krow"><b>Player 2</b><span class="cap wide">← ↑ ↓ →</span> move, <span class="cap">,</span> pass, <span class="cap">.</span> shoot, <span class="cap">/</span> skill, <span class="cap wide">R Shift</span> sprint, <span class="cap">M</span> switch</div>
           </div>
           <div class="keys touch-only">
-            <div class="krow"><span class="cap wide">Left thumb</span><b>Move</b><em>touch anywhere on the left half and slide</em></div>
+            <div class="krow"><span class="cap wide">Left thumb</span><b>Move</b><em>touch anywhere on the left half and slide. Push to the edge to sprint</em></div>
             <div class="krow"><span class="cap wide">PASS</span><b>Pass</b><em>tap for a ground pass, hold for a lofted ball</em></div>
             <div class="krow"><span class="cap wide">SHOOT</span><b>Shoot</b><em>hold to power up, let go to shoot</em></div>
             <div class="krow"><span class="cap wide">SKILL</span><b>Skill</b><em>spin past a defender</em></div>
@@ -158,6 +164,25 @@
           </div>
           <p class="tip">Penalties: aim with the stick and hold shoot. As the keeper, point left or right and press any button to dive.</p>
           <button id="btn-controls-ok" class="cta">Got it, kick off</button>
+        </div>
+      </div>
+
+      <div id="train-offer" class="screen hidden">
+        <div class="menu-card narrow">
+          <h2>New to Kickstorm?</h2>
+          <p class="tip">A one-minute training session shows you how to move, pass, shoot, dodge and tackle, using the controls of this device.</p>
+          <button id="btn-offer-train" class="cta">Start training</button>
+          <button id="btn-offer-skip" class="secondary">Skip, I know how to play</button>
+        </div>
+      </div>
+
+      <div id="train-done" class="screen hidden">
+        <div class="menu-card narrow">
+          <div class="ft-tag">TRAINING COMPLETE</div>
+          <h2>You are ready</h2>
+          <p class="tip">The ? button during a match shows the controls again any time.</p>
+          <button id="btn-done-play" class="cta">Play a match</button>
+          <button id="btn-done-menu" class="secondary">Main menu</button>
         </div>
       </div>
 
