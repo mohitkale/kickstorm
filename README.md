@@ -1,0 +1,100 @@
+<div align="center">
+
+# ⚡ Kickstorm
+
+**Fast, loud, 3D arcade football that runs in any browser, on your phone or your laptop.**
+
+Skill moves, power shots that curl, keepers that fly, a crowd that jumps when you score, and a slow-motion replay of every goal. No install, no account, no downloads.
+
+[![MIT licence](https://img.shields.io/badge/licence-MIT-ffd23f.svg)](LICENSE)
+[![Built with three.js](https://img.shields.io/badge/built%20with-three.js-000000.svg?logo=three.js)](https://threejs.org)
+[![Mobile friendly](https://img.shields.io/badge/mobile-touch%20controls-1f6bff.svg)](#controls)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-25e05a.svg)](CONTRIBUTING.md)
+
+<img src="docs/media/gameplay.gif" alt="Kickstorm gameplay: a skill move past a defender, a power shot into the top corner, and the goal celebration" width="720" />
+
+</div>
+
+## Features
+
+- **Full 3D stadium** with an animated crowd of thousands, Mexican waves, phone flashes, floodlights, scrolling ad boards and big screens
+- **Proper football**: 5-a-side or 7-a-side, kick-offs, throw-ins, corners, goal kicks, crosses and headers
+- **Skill and power**: hold to charge shots, aim with the stick, curl it with the skill button, roulette and step-over dodges, slide tackles
+- **Smart opponents**: teams press, cover, make runs in behind and pick passes; goalkeepers position, dive, catch and parry
+- **Big goal moments**: slow motion, camera shake, confetti, fireworks, a roaring crowd and an instant replay from two angles
+- **Ball physics** with air drag, curl (Magnus effect), bounces, the woodwork and springy nets that bulge
+- **Plays anywhere**: touch stick and buttons on phones and tablets, keyboard on laptops, and gamepads
+- **Light and fast**: no asset downloads at all. Every model, texture and sound is generated in code, and the resolution adapts to keep phones smooth
+- **Six original teams** with their own kits and fans: Storm City, Volt United, Royal Comets, Lagoon Sharks, Desert Falcons and Neon Wolves
+
+| Menu with a live match behind it | Goal celebration | Instant replay | Phone controls |
+| --- | --- | --- | --- |
+| <img src="docs/media/menu.jpg" alt="Main menu" width="220" /> | <img src="docs/media/goal.jpg" alt="Goal celebration" width="220" /> | <img src="docs/media/replay.jpg" alt="Replay" width="220" /> | <img src="docs/media/phone.jpg" alt="Phone touch controls" width="220" /> |
+
+## Play it
+
+```bash
+git clone https://github.com/mohitkale/kickstorm.git
+cd kickstorm
+npm install
+npm run dev
+```
+
+Open the address it prints. To try it on your phone, open the **Network** address shown by `npm run dev` while your phone is on the same Wi-Fi.
+
+`npm run build` creates a static site in `dist/` that you can host anywhere (GitHub Pages, Netlify, Cloudflare Pages, any web server).
+
+## Controls
+
+| Action | Phone / tablet | Keyboard | Gamepad |
+| --- | --- | --- | --- |
+| Move | Left thumb anywhere on the left side | WASD or arrows | Left stick |
+| Shoot (hold to power up) | SHOOT | K or X | B / RT |
+| Pass (tap) / lofted ball or cross (hold) | PASS | J or Z | A |
+| Skill move / curl a shot (hold while shooting) | SKILL | L or C | X |
+| Sprint | SPRINT | Shift | RB |
+| Tackle / slide / switch player (defending) | SHOOT / SKILL / PASS | K / L / J or Q | B / X / A |
+| Pause | ❚❚ | Esc or P | |
+
+When you are defending and take your thumb off the stick, your player closes down the ball for you, so phone play never feels like a fight with the controls.
+
+## How it is built
+
+Kickstorm is plain JavaScript on top of [three.js](https://threejs.org), bundled with [Vite](https://vitejs.dev).
+
+```
+src/
+  core/     pitch size, teams, formations, difficulty, helpers
+  world/    pitch, goals and nets, stadium, crowd shader, lights
+  actors/   player model and procedural animation, movement, ball physics
+  game/     match rules, team AI, pass and shot maths, camera, input
+  audio/    crowd, kicks, net and whistle synthesised with Web Audio
+  fx/       particles, ball trail, markers
+  ui/       HUD and styles
+  main.js   boot, menus, game loop and event wiring
+```
+
+A few details that make it feel good:
+
+- The simulation runs at a fixed 60 Hz, separate from rendering, so the game plays the same on a 60 Hz phone and a 144 Hz monitor
+- The crowd is one instanced mesh moved entirely on the GPU, so thousands of fans cost one draw call
+- Shots are aimed with projectile maths that pre-compensates for gravity, drag and curl, so the ball goes where you aim it, give or take the shooter's accuracy and the pressure on them
+- Every goal records the last six seconds of play, which is replayed with cinematic cameras
+
+## Roadmap ideas
+
+Good places to jump in:
+
+- Penalty shootout mode
+- Local two-player on one keyboard or two gamepads
+- Online play over WebRTC
+- Tournament mode with a bracket
+- Weather (rain, snow) and a day-time stadium
+- Player stamina and fouls with free kicks
+- Accessibility options: colour-blind kit presets, bigger buttons, reduced motion
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to get started, and open an [issue](https://github.com/mohitkale/kickstorm/issues/new/choose) with ideas or bugs.
+
+## Credits and licence
+
+Made by [Mohit Kale](https://github.com/mohitkale). Code and generated content are released under the [MIT licence](LICENSE). Kickstorm uses no third-party art or audio; see [ASSETS.md](ASSETS.md). All teams, sponsors and players are fictional.
