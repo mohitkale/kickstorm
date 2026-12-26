@@ -216,3 +216,34 @@ body.duo .solo-keys, body:not(.duo) .duo-keys { display: none !important; }
 }
 #hint { width: fit-content; max-width: calc(100% - 32px); margin: 0 auto; padding: 6px 14px; border-radius: 999px; background: rgba(5, 6, 15, .6); }
 #hint.show { opacity: 1; animation: none; }
+
+/* training coach panel */
+#coach { position: absolute; top: calc(64px + var(--safe-t, 0px)); left: 50%; transform: translateX(-50%); width: min(560px, calc(100% - 24px)); background: rgba(10, 14, 34, .82); border: 1px solid rgba(255,255,255,.16); border-radius: 16px; padding: 10px 16px 12px; text-align: center; backdrop-filter: blur(6px); pointer-events: auto; }
+#coach .c-step { font-size: 11px; font-weight: 800; letter-spacing: .14em; opacity: .65; }
+#coach .c-title { font-size: 22px; font-weight: 900; font-style: italic; margin: 2px 0 4px; }
+#coach .c-text { font-size: 15px; font-weight: 700; line-height: 1.5; }
+#coach .c-text .cap { height: 26px; min-width: 26px; font-size: 12px; margin: 0 2px; vertical-align: middle; }
+#coach .c-praise { font-size: 18px; font-weight: 900; color: #7dff8a; min-height: 0; transition: opacity .2s; }
+#coach .c-praise:empty { display: none; }
+#coach .c-skip { position: absolute; top: 8px; right: 10px; background: none; border: 0; color: #fff; opacity: .6; font-weight: 800; font-size: 12px; }
+#coach.pulse { animation: coachpulse .5s ease-out; }
+@keyframes coachpulse { from { box-shadow: 0 0 0 0 rgba(125,255,138,.7); } to { box-shadow: 0 0 0 18px rgba(125,255,138,0); } }
+#train-offer, #train-done { background: rgba(5, 6, 15, .75); z-index: 6; }
+#train-offer .menu-card, #train-done .menu-card { background: #121528; margin: auto; }
+.link.strong { color: #ffd23f; font-weight: 900; }
+@media (max-height: 520px) {
+  #coach { top: 54px; padding: 6px 12px 8px; }
+  #coach .c-title { font-size: 17px; }
+  #coach .c-text { font-size: 13px; }
+}
+
+/* touch controls: two big buttons and one small, sprint by pushing the stick to the edge */
+.tbtn.big { width: 104px; height: 104px; right: 0; bottom: 10px; }
+.tbtn[data-btn='pass'] { width: 88px; height: 88px; right: 116px; bottom: 0; font-size: 13px; border-color: #7fd4ff; background: rgba(30, 110, 200, .42); }
+.tbtn[data-btn='skill'] { width: 62px; height: 62px; right: 112px; bottom: 104px; font-size: 11px; }
+#buttons { width: 230px; height: 180px; }
+#stick-base.sprint { border-color: #ffd23f; box-shadow: 0 0 18px rgba(255, 210, 63, .6); }
+body.big-buttons .tbtn.big { width: 124px; height: 124px; }
+body.big-buttons .tbtn[data-btn='pass'] { width: 104px; height: 104px; right: 136px; }
+body.big-buttons .tbtn[data-btn='skill'] { width: 76px; height: 76px; right: 132px; bottom: 120px; }
+body.big-buttons #buttons { width: 270px; height: 210px; }

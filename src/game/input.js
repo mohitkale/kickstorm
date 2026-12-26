@@ -136,6 +136,13 @@ export class Input {
       let dx = e.clientX - ts.ox;
       let dy = e.clientY - ts.oy;
       const d = Math.hypot(dx, dy);
+      // pushing the thumb to the edge of the ring sprints
+      const edge = d > R * 0.92;
+      if (edge !== ts.sprint) {
+        ts.sprint = edge;
+        this.players[0].set('sprint', 'te', edge);
+        base.classList.toggle('sprint', edge);
+      }
       if (d > R) {
         // floating stick follows the thumb a little so it never "runs out"
         const over = d - R;
@@ -154,7 +161,9 @@ export class Input {
       if (e.pointerId !== ts.id) return;
       ts.active = false;
       ts.x = ts.y = 0;
-      base.classList.remove('active');
+      ts.sprint = false;
+      this.players[0].set('sprint', 'te', false);
+      base.classList.remove('active', 'sprint');
       knob.style.transform = 'translate(0px,0px)';
     };
     zone.addEventListener('pointerup', end);

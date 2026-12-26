@@ -20,6 +20,7 @@ Lifelike footballers, skill moves, power shots that curl, keepers that fly, a cr
 ## Features
 
 - **Lifelike footballers**: skinned human bodies with faces, hair and varied builds and skin tones, animated from real walking and running gait data, with lean, banking and an athletic ready stance
+- **Training**: eight one-minute drills that teach moving, sprinting, passing, shooting, skills, tackling and switching, with the controls of the device you are on. Offered on first launch and always on the menu
 - **Five ways to play**: quick match, the Kickstorm Cup (semi-final and final, with penalties if it is level), a penalty shootout, and two players on one keyboard
 - **Proper football**: 5-a-side or 7-a-side, kick-offs, throw-ins, corners, goal kicks, crosses, headers, fouls, yellow cards, free kicks with a wall, and penalties
 - **Skill and power**: hold to charge shots, aim with the stick, curl it with the skill button, roulette and step-over dodges, slide tackles, and stamina that drains when you sprint
@@ -58,8 +59,8 @@ Open the address it prints, or just [play the hosted version](https://mohitkale.
 | Shoot (hold to power up) | SHOOT | K or X | B / RT |
 | Pass (tap) / lofted ball or cross (hold) | PASS | J or Z | A |
 | Skill move / curl a shot (hold while shooting) | SKILL | L or C | X |
-| Sprint | SPRINT | Shift | RB |
-| Tackle / slide / switch player (defending) | SHOOT / SKILL / PASS | K / L / J or Q | B / X / A |
+| Sprint | Push the stick to the edge of its ring | Shift | RB |
+| Tackle / slide / switch player (defending) | TACKLE / SLIDE / SWITCH | K / L / J or Q | B / X / A |
 | Pause | ❚❚ | Esc or P | |
 | Penalty as keeper: pick a side, then dive | Stick + any button | Direction + any action key | Stick + any button |
 

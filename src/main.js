@@ -11,6 +11,7 @@ import { Sound } from './audio/audio.js';
 import { Input } from './game/input.js';
 import { Match } from './game/match.js';
 import { Cup } from './game/cup.js';
+import { Training } from './game/training.js';
 import { CameraRig } from './game/camera.js';
 import { Hud } from './ui/hud.js';
 import { loadHumanAssets } from './actors/humanModel.js';
@@ -58,6 +59,7 @@ const weather = new Weather(scene, renderer, stadium, quality);
 
 let match = null;
 let cup = null;
+let training = null;
 let paused = false;
 let muted = false;
 let simTime = 0;
@@ -261,6 +263,9 @@ function goFullscreen() {
 
 function startMatch() {
   sound.init();
+  training = null;
+  $('#coach').classList.add('hidden');
+  $('#train-done').classList.add('hidden');
   goFullscreen();
   if (match) match.dispose();
   const homeIdx = sel.home;
@@ -312,8 +317,94 @@ function startMatch() {
   resize();
 }
 
+// ---------- training ----------
+const coach = {
+  el: $('#coach'),
+  device() {
+    if (touch) return 'touch';
+    const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter((x) => x && x.connected) : [];
+    return pads.length ? 'pad' : 'keys';
+  },
+  show(step, total, title, text) {
+    hud.goalBanner(null);
+    const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    this.el.querySelector('.c-step').textContent = `TRAINING  ${step} / ${total}`;
+    this.el.querySelector('.c-title').textContent = title;
+    this.el.querySelector('.c-text').innerHTML = esc(text).replace(/\[([^\]]+)\]/g, '<span class="cap">$1</span>');
+    this.el.querySelector('.c-praise').textContent = '';
+    this.el.classList.remove('hidden');
+  },
+  praise(text) {
+    this.el.querySelector('.c-praise').textContent = text;
+    this.el.classList.remove('pulse');
+    void this.el.offsetWidth;
+    this.el.classList.add('pulse');
+    sound.crowdSwell(0.5, 1.2);
+  },
+  done() {
+    localStorage.setItem('kickstorm.trained', '1');
+    localStorage.setItem('kickstorm.controlsSeen', '1');
+    localStorage.setItem('kickstorm.learnt', '1');
+    learnt = true;
+    this.el.classList.add('hidden');
+    $('#train-done').classList.remove('hidden');
+    paused = true;
+  },
+};
+
+function startTraining() {
+  sound.init();
+  goFullscreen();
+  if (match) match.dispose();
+  cup = null;
+  for (const s2 of ['#menu', '#fulltime', '#pausemenu', '#cup', '#train-offer', '#train-done', '#controls']) $(s2).classList.add('hidden');
+  const home = TEAMS[sel.home];
+  const away = TEAMS[sel.away];
+  stadium.recolor(home, away);
+  colA.set(home.kit);
+  colB.set(away.kit);
+  input.setTwoPlayer(false);
+  weather.set({ sky: 'day', weather: 'clear' }, true);
+  BALL.rollFriction = BASE_ROLL;
+  match = new Match({ scene, ball, goals, sound, fx, stadium, hud, camera: rig }, { home, away, difficulty: 'easy', duration: 1e9, size: 5, training: true, assist: false });
+  match.teams[0].kitColor = home.kit;
+  match.teams[1].kitColor = away.kit;
+  hud.setTeams(home, away);
+  hud.show(true);
+  hud.goalBanner(null);
+  hud.replay(false);
+  hud.shootout(null);
+  hud.weather('TRAINING');
+  $('#touch').classList.toggle('hidden', !touch);
+  paused = false;
+  match.toState('play');
+  rig.setMode('play');
+  training = new Training(match, coach);
+  resize();
+}
+$('#btn-train').addEventListener('click', startTraining);
+$('#btn-offer-train').addEventListener('click', startTraining);
+$('#btn-offer-skip').addEventListener('click', () => {
+  localStorage.setItem('kickstorm.trained', 'skipped');
+  $('#train-offer').classList.add('hidden');
+});
+$('#btn-coach-skip').addEventListener('click', () => training && training.skip());
+$('#btn-done-play').addEventListener('click', () => {
+  training = null;
+  sel.mode = 'quick';
+  refreshMenu();
+  startMatch();
+});
+$('#btn-done-menu').addEventListener('click', () => {
+  training = null;
+  toMenu();
+});
+
 function toMenu() {
   paused = false;
+  training = null;
+  $('#coach').classList.add('hidden');
+  $('#train-done').classList.add('hidden');
   controlsOpen = false;
   $('#controls').classList.add('hidden');
   hud.show(false);
@@ -354,6 +445,7 @@ const shake = (v) => !reduced() && rig.shake(v);
 function handleEvents() {
   if (!match) return;
   const evs = match.events;
+  if (training) for (const e of evs) training.onEvent(e);
   for (const e of evs) {
     switch (e.type) {
       case 'kick':
@@ -628,6 +720,7 @@ function tick(dt) {
     }
     if (steps === 0) input.endFrame();
     handleEvents();
+    if (training) training.update(dt * scale);
     if (match.state === 'replay') match.applyReplayFrame();
     const penaltyCam = match.state === 'shootout' || (match.state === 'play' && match.restart && match.restart.type === 'penalty');
     if (penaltyCam) {
@@ -662,7 +755,7 @@ function updateHud(dt) {
   const facingPen = r && r.type === 'penalty' && r.team !== user;
   hud.setMode(facingPen ? 'keeper' : hasBall || (r && r.team === user) ? 'attack' : 'defend');
   hud.power(match.userCharge || 0);
-  hud.setClock(match.state === 'shootout' ? 'PENALTIES' : match.clockText());
+  hud.setClock(training ? 'TRAINING' : match.state === 'shootout' ? 'PENALTIES' : match.clockText());
   hud.stamina(user.active && !user.active.isKeeper && match.state !== 'shootout' ? user.active.stamina : null);
   if (match.state === 'play' && r && r.team === user && r.taker === user.active && r.type !== 'penalty') {
     const what = { kickoff: 'kick off', corner: 'cross it in', throw: 'throw it in', freekick: 'pass, or hold SHOOT to go for goal', goalkick: 'restart' }[r.type] || 'restart';
@@ -674,7 +767,7 @@ function updateHud(dt) {
   const p2 = match.humans.length === 2 ? match.teams[1] : null;
   fx.setMarker2(p2 && p2.active, '#ff4d8d', showMarker && !!p2);
   fx.setAim(match.userChargeKind === 'shoot' && ball.owner === user.active ? user.active : null, user.active.dir.x, user.active.dir.z, match.userCharge || 0);
-  fx.setTarget(match.state === 'play' && user.receiver && !ball.owner ? user.receiver : null);
+  fx.setTarget(training && training.focus && training.doneT < 0 ? training.focus : match.state === 'play' && user.receiver && !ball.owner ? user.receiver : null);
   const so = match.state === 'shootout';
   $('#minimap').style.visibility = so ? 'hidden' : '';
   if (!so) hud.minimap(match);
@@ -689,7 +782,7 @@ function updateHud(dt) {
 // Short reminders of the buttons while you play, until you have passed and shot a few times.
 let learnt = localStorage.getItem('kickstorm.learnt') === '1';
 function coachHint(user, hasBall) {
-  if (match.humans.length !== 1) return null;
+  if (match.humans.length !== 1 || training) return null;
   const s = match.stats[match.userTeam];
   if (!learnt && s.passes >= 3 && s.shots >= 2) {
     learnt = true;
@@ -744,6 +837,7 @@ loadHumanAssets(quality === 'low' ? 'low' : quality === 'medium' ? 'high' : 'ful
       $('#loading').classList.add('done');
       setTimeout(() => $('#loading').classList.add('hidden'), 600);
       window.__kickstormReady = true;
+      if (!localStorage.getItem('kickstorm.trained') && !params.has('manual')) $('#train-offer').classList.remove('hidden');
     });
   });
 
@@ -756,6 +850,10 @@ window.__kickstorm = {
     return cup;
   },
   startMatch,
+  startTraining,
+  get training() {
+    return training;
+  },
   newCup() {
     cup = new Cup(sel.home);
   },

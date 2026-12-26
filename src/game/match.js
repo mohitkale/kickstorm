@@ -526,6 +526,7 @@ export class Match {
     }
     this.userControl(dt, input);
     this.aiUpdate(dt);
+    if (this.trainingHook) this.trainingHook(dt);
     this.resolveSlides();
     if (!ball.owner) this.looseBall(dt);
     this.keeperLogic(dt);
@@ -603,10 +604,11 @@ export class Match {
       if (best && best !== p) {
         const dBest = dist2(best.pos.x, best.pos.z, ball.pos.x, ball.pos.z);
         const dCur = dist2(p.pos.x, p.pos.z, ball.pos.x, ball.pos.z);
-        if (dCur - dBest > 7 || b.switch.pressed || b.pass.pressed) {
+        if ((dCur - dBest > 7 && !team.noAutoSwitch) || b.switch.pressed || b.pass.pressed) {
           team.active = p = best;
-          c.switchCooldown = b.switch.pressed || b.pass.pressed ? 0.25 : 1.2;
-          this.emit('switch', { team: team.index });
+          const manual = b.switch.pressed || b.pass.pressed;
+          c.switchCooldown = manual ? 0.25 : 1.2;
+          this.emit('switch', { team: team.index, manual });
         }
       }
     }
@@ -732,6 +734,11 @@ export class Match {
     const ball = this.ball;
     aiClock.t = this.time;
     for (const team of this.teams) {
+      // training drills hold a team still (the keeper still keeps goal)
+      if (team.frozen) {
+        for (const p of team.players) if (!p.isKeeper && !(team.human && p === team.active) && !p.busy) p.desired.set(0, 0, 0);
+        continue;
+      }
       const opp = this.other(team);
       const attacking = ball.owner ? ball.owner.team === team : ball.lastTouch ? ball.lastTouch.team === team : false;
       // who chases the loose ball / presses
@@ -1236,6 +1243,7 @@ export class Match {
   }
 
   foul(offender, victim, hard) {
+    if (this.opts.training) return;
     if (this.state !== 'play') return;
     const ball = this.ball;
     victim.setState('fallen', 1.1);

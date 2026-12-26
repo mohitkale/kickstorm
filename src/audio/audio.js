@@ -151,27 +151,35 @@ export class Sound {
     n.buffer = this.noise;
     const f = ctx.createBiquadFilter();
     f.type = 'bandpass';
-    f.frequency.value = 1100 + power * 700;
-    f.Q.value = 0.9;
+    f.frequency.value = 700 + power * 500;
+    f.Q.value = 0.8;
     const ng = ctx.createGain();
-    this._env(ng, t, 0.002, 0.18 + power * 0.3, 0.06);
+    this._env(ng, t, 0.006, 0.12 + power * 0.26, 0.07);
     n.connect(f).connect(ng).connect(this.master);
     n.start(t, Math.random());
     n.stop(t + 0.12);
   }
 
+  // A ball landing on grass: a soft, low thud. Small settling bounces make no sound,
+  // and bounces never repeat faster than a few a second, so it can't turn into ticking.
   bounce(power = 0.3) {
-    if (!this.ctx || power < 0.08) return;
+    if (!this.ctx || power < 0.3) return;
     const ctx = this.ctx;
     const t = ctx.currentTime;
-    const o = ctx.createOscillator();
-    o.frequency.setValueAtTime(110, t);
-    o.frequency.exponentialRampToValueAtTime(50, t + 0.07);
+    if (this.lastBounce && t - this.lastBounce < 0.22) return;
+    this.lastBounce = t;
+    const n = ctx.createBufferSource();
+    n.buffer = this.pink;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 320;
     const g = ctx.createGain();
-    this._env(g, t, 0.003, 0.25 * power, 0.09);
-    o.connect(g).connect(this.master);
-    o.start(t);
-    o.stop(t + 0.15);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.32 * Math.min(1, power), t + 0.012);
+    g.gain.setTargetAtTime(0.0001, t + 0.02, 0.045);
+    n.connect(lp).connect(g).connect(this.master);
+    n.start(t, Math.random() * 2);
+    n.stop(t + 0.3);
   }
 
   post(power = 0.6) {
@@ -297,39 +305,38 @@ export class Sound {
     setTimeout(() => this.chant(true), 2600);
   }
 
-  // Stadium drum and claps pattern.
+  // The crowd sings: a few long "oh" syllables rising and falling. Soft attacks only,
+  // so it never sounds like ticking or clapping.
   chant(big = false) {
     if (!this.ctx) return;
     const ctx = this.ctx;
     const t0 = ctx.currentTime + 0.05;
-    const beat = 0.36;
-    const pattern = [0, 1, 2, 2.5, 3, 4, 5, 6, 6.5, 7];
-    const reps = big ? 3 : 2;
-    for (let r = 0; r < reps; r++)
-      for (const p of pattern) {
-        const t = t0 + (r * 8 + p) * beat;
-        // drum
-        const o = ctx.createOscillator();
-        o.frequency.setValueAtTime(95, t);
-        o.frequency.exponentialRampToValueAtTime(58, t + 0.12);
-        const g = ctx.createGain();
-        this._env(g, t, 0.004, big ? 0.22 : 0.14, 0.18);
-        o.connect(g).connect(this.master);
-        o.start(t);
-        o.stop(t + 0.3);
-        // many hands clapping = short filtered noise burst with a little smear
-        const n = ctx.createBufferSource();
-        n.buffer = this.noise;
-        const f = ctx.createBiquadFilter();
-        f.type = 'bandpass';
-        f.frequency.value = 1500;
-        f.Q.value = 0.6;
-        const ng = ctx.createGain();
-        this._env(ng, t + 0.01, 0.012, big ? 0.16 : 0.09, 0.12);
-        n.connect(f).connect(ng).connect(this.master);
-        n.start(t, Math.random() * 2);
-        n.stop(t + 0.25);
+    const notes = big ? [0, 0, 3, 5, 3, 0] : [0, 3, 0, 5];
+    const len = 0.62;
+    const vol = big ? 0.2 : 0.11;
+    notes.forEach((semi, i) => {
+      const t = t0 + i * len;
+      const src = ctx.createBufferSource();
+      src.buffer = this.pink;
+      src.playbackRate.value = Math.pow(2, semi / 12);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.16);
+      g.gain.setTargetAtTime(0.0001, t + len * 0.75, 0.12);
+      // two vowel formants make many voices singing "oh"
+      for (const [f, q, a] of [[480 * Math.pow(2, semi / 12), 5, 1], [860, 4, 0.55]]) {
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = f;
+        bp.Q.value = q;
+        const fg = ctx.createGain();
+        fg.gain.value = a;
+        src.connect(bp).connect(fg).connect(g);
       }
+      g.connect(this.master);
+      src.start(t, Math.random() * 2);
+      src.stop(t + len + 0.6);
+    });
   }
 
   whoosh(power = 0.5) {
