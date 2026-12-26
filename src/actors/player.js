@@ -123,14 +123,23 @@ export class Player {
     this.pos.z = clamp(this.pos.z, -PITCH.halfW - 3, PITCH.halfW + 3);
 
     const sp = Math.hypot(this.vel.x, this.vel.z);
+    const prevHeading = this.heading;
     if (sp > 0.3 && this.state !== 'dive' && this.state !== 'skill' && !this.faceLock) {
       this.heading = dampAngle(this.heading, Math.atan2(this.vel.x, this.vel.z), PLAYER.turnRate, dt);
     }
     if (this.faceLock) {
       this.heading = dampAngle(this.heading, this.faceLock, 10, dt);
     }
-    // stride frequency grows with speed
-    this.phase += dt * (sp < 0.3 ? 3 : 4.2 + sp * 1.05);
+    // body language: lean into acceleration, bank into turns (smoothed so it never twitches)
+    let dh = this.heading - prevHeading;
+    if (dh > Math.PI) dh -= Math.PI * 2;
+    if (dh < -Math.PI) dh += Math.PI * 2;
+    const accel = (sp - this.speed) / dt;
+    const k = 1 - Math.exp(-dt * 6);
+    this.lean += (clamp(accel * 0.025, -0.12, 0.16) - this.lean) * k;
+    this.bank = (this.bank || 0) + (clamp((dh / dt) * sp * 0.035, -0.32, 0.32) - (this.bank || 0)) * k;
+    // stride frequency: about 1 stride a second walking, 1.65 at full sprint
+    this.phase += dt * (sp < 0.3 ? 3 : 5 + sp * 0.68);
     this.speed = sp;
   }
 
@@ -148,6 +157,8 @@ export class Player {
       phase: this.phase,
       speed: this.speed,
       lean: this.lean,
+      bank: this.bank || 0,
+      carrying: !!this.carrying,
       side: this.kickSide,
       dive: this.dive,
       variant: this.variant,

@@ -453,6 +453,7 @@ export class Match {
     const ball = this.ball;
     for (const team of this.teams)
       for (const p of team.players) {
+        p.carrying = ball.owner === p;
         if (p.skillCooldown > 0) p.skillCooldown -= dt;
         p.update(dt);
         if (p.pendingKick && p.stateT >= p.pendingKick.at) this.releaseKick(p);

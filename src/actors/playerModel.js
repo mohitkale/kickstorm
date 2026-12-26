@@ -207,40 +207,7 @@ export class PlayerModel {
     const ph = s.phase;
 
     if (s.state === 'run' || s.state === 'idle' || s.state === 'dribble') {
-      if (run < 0.05) {
-        // idle: subtle breathing / bouncing on toes
-        const b = Math.sin(ph * 0.5) * 0.012;
-        H.position.y += b;
-        sp.rotation.x = 0.05;
-        for (const l of this.legs) {
-          l.hip.rotation.x = -0.12;
-          l.knee.rotation.x = 0.24;
-          l.ankle.rotation.x = -0.12;
-        }
-        for (const a of this.arms) {
-          a.sh.rotation.x = 0.1;
-          a.elbow.rotation.x = -0.5;
-        }
-      } else {
-        const stride = lerp(0.45, 1.05, run);
-        const sinp = Math.sin(ph);
-        const cosp = Math.cos(ph);
-        H.position.y += Math.abs(cosp) * 0.06 * run - 0.03 * run;
-        H.rotation.y = sinp * 0.12 * run;
-        sp.rotation.y = -sinp * 0.22 * run;
-        sp.rotation.x = 0.08 + run * 0.22 + (s.lean || 0);
-        this.head.rotation.x = -run * 0.18;
-        ll.hip.rotation.x = -sinp * stride;
-        rl.hip.rotation.x = sinp * stride;
-        ll.knee.rotation.x = Math.max(0, Math.sin(ph - 1.4)) * 1.6 * stride + 0.1;
-        rl.knee.rotation.x = Math.max(0, Math.sin(ph + Math.PI - 1.4)) * 1.6 * stride + 0.1;
-        ll.ankle.rotation.x = -0.2 + Math.sin(ph) * 0.3;
-        rl.ankle.rotation.x = -0.2 - Math.sin(ph) * 0.3;
-        la.sh.rotation.x = sinp * stride * 0.9;
-        ra.sh.rotation.x = -sinp * stride * 0.9;
-        la.elbow.rotation.x = -0.6 - run * 0.8;
-        ra.elbow.rotation.x = -0.6 - run * 0.8;
-      }
+      PlayerModel.prototype._locomotion.call(this, s, run, ph);
     } else if (s.state === 'kick') {
       // t: 0..1 over the kick. wind-up then strike with the right leg.
       const t = s.t;
@@ -371,6 +338,96 @@ export class PlayerModel {
     }
   }
 
+  // Locomotion from real gait curves (sagittal joint angles over one stride), blended from
+  // walk to jog to sprint. One stride (left foot strike to left foot strike) = 2*PI of phase.
+  _locomotion(s, run, ph) {
+    const H = this.hips;
+    const sp = this.spine;
+    const [la, ra] = this.arms;
+    const [ll, rl] = this.legs;
+    const v = s.speed;
+    const carrying = s.carrying;
+    if (v < 0.35) {
+      // standing: knees soft, weight drifting from foot to foot, breathing, small looks around
+      const t = ph;
+      const shift = Math.sin(t * 0.31) * 0.5 + Math.sin(t * 0.13) * 0.5;
+      const breathe = Math.sin(t * 0.9);
+      H.position.y += -0.05 + breathe * 0.006 + Math.max(0, Math.sin(t * 2.2)) * 0.008;
+      H.position.x = shift * 0.035;
+      H.rotation.z = -shift * 0.04;
+      H.rotation.y = Math.sin(t * 0.17) * 0.06;
+      sp.rotation.x = 0.13 + breathe * 0.015;
+      sp.rotation.z = shift * 0.03;
+      this.head.rotation.y = Math.sin(t * 0.23) * 0.35 + Math.sin(t * 0.07) * 0.2;
+      this.head.rotation.x = -0.05 + (carrying ? 0.3 : 0);
+      for (const l of this.legs) {
+        const load = 0.5 + l.side * shift * 0.5; // 1 = carrying the weight
+        // athletic ready stance: knees bent, weight on the balls of the feet
+        l.hip.rotation.x = -0.3 - (1 - load) * 0.1;
+        l.hip.rotation.z = l.side * 0.07;
+        l.knee.rotation.x = 0.46 + (1 - load) * 0.22;
+        l.ankle.rotation.x = -0.16 - (1 - load) * 0.12;
+      }
+      for (const a of this.arms) {
+        a.sh.rotation.x = -0.12 + breathe * 0.02;
+        a.sh.rotation.z = a.side * 0.2;
+        a.elbow.rotation.x = -0.75;
+      }
+      return;
+    }
+    const D = Math.PI / 180;
+    const u = (((ph / (Math.PI * 2)) % 1) + 1) % 1;
+    const w = smooth(clamp((v - 1.9) / 1.4, 0, 1)); // 0 walk, 1 run
+    const r = clamp((v - 3.2) / 4.8, 0, 1); // jog -> sprint
+    const stride = carrying ? 0.86 : 1;
+    const legAt = (q) => {
+      const hip = lerp(sample(WALK_HIP, q), sample(RUN_HIP, q) * lerp(0.72, 1.12, r), w) * stride;
+      const knee = lerp(sample(WALK_KNEE, q), sample(RUN_KNEE, q) * lerp(0.72, 1.08, r), w);
+      const ank = lerp(sample(WALK_ANK, q), sample(RUN_ANK, q), w);
+      return [hip * D, knee * D, ank * D];
+    };
+    const L = legAt(u);
+    const R = legAt((u + 0.5) % 1);
+    ll.hip.rotation.x = -L[0];
+    ll.knee.rotation.x = L[1];
+    ll.ankle.rotation.x = L[2];
+    rl.hip.rotation.x = -R[0];
+    rl.knee.rotation.x = R[1];
+    rl.ankle.rotation.x = R[2];
+    // legs swing slightly inward under the body when running
+    ll.hip.rotation.z = -0.035 * w;
+    rl.hip.rotation.z = 0.035 * w;
+
+    // pelvis: low at mid-stance, high in flight; turns with the swinging leg; drops on the swing side
+    const bobAmp = lerp(0.018, lerp(0.032, 0.045, r), w);
+    H.position.y += -Math.cos((u - 0.18) * Math.PI * 4) * bobAmp - lerp(0.01, 0.05 + r * 0.03, w);
+    const swingL = Math.sin(u * Math.PI * 2);
+    H.rotation.y = swingL * lerp(0.07, 0.12, w);
+    H.rotation.z = Math.sin((u - 0.1) * Math.PI * 4) * 0.035;
+    H.position.x = Math.sin((u + 0.25) * Math.PI * 2) * lerp(0.025, 0.012, w);
+    // trunk leans forward with speed and acceleration, counter-rotates against the pelvis
+    sp.rotation.x = lerp(0.03, 0.16 + r * 0.2, w) + (s.lean || 0) + (carrying ? 0.06 : 0);
+    sp.rotation.y = -swingL * lerp(0.1, 0.2 + r * 0.06, w);
+    sp.rotation.z = -H.rotation.z * 0.6;
+    // head stays level and looks where it is going (down at the ball when dribbling)
+    this.head.rotation.y = -(H.rotation.y + sp.rotation.y) * 0.85;
+    this.head.rotation.x = -sp.rotation.x * 0.7 + (carrying ? 0.32 : 0.02);
+    // lean into turns with the whole body
+    this.body.rotation.z = -(s.bank || 0);
+
+    // arms swing against the legs; elbows bend more as the pace rises
+    const armSwing = lerp(0.32, lerp(0.75, 1.15, r), w);
+    const elbow = lerp(0.3, lerp(1.2, 1.55, r), w);
+    for (const a of this.arms) {
+      // each arm moves with the opposite leg: forward as that thigh comes through
+      const opp = a.side > 0 ? L[0] : R[0];
+      const fwd = clamp((opp / D - lerp(8, 16, w)) / lerp(18, 30, w), -1.2, 1.2);
+      a.sh.rotation.x = -fwd * armSwing * 0.62 + lerp(0.04, 0.16, w);
+      a.sh.rotation.z = a.side * lerp(0.12, carrying ? 0.34 : 0.2, w);
+      a.elbow.rotation.x = -(elbow + Math.max(0, fwd) * 0.3 * w);
+    }
+  }
+
   _celebrate(s) {
     const t = s.t;
     const v = s.variant || 0;
@@ -430,4 +487,30 @@ export class PlayerModel {
       for (const l of this.legs) l.knee.rotation.x = 0.3 * j;
     }
   }
+}
+
+// Joint angles in degrees through one stride, starting at this leg's foot strike.
+// Hip: + flexion (thigh forward). Knee: + flexion. Ankle: + toes up.
+// Shapes follow published walking and running gait curves.
+const WALK_HIP = [24, 20, 12, 3, -6, -11, -4, 12, 23, 27, 24];
+const WALK_KNEE = [4, 14, 12, 6, 6, 18, 42, 60, 42, 12, 4];
+const WALK_ANK = [0, -4, 4, 9, 6, -10, -14, 0, 2, 1, 0];
+const RUN_HIP = [32, 26, 12, -2, -12, -6, 14, 34, 46, 42, 32];
+const RUN_KNEE = [22, 36, 40, 26, 16, 48, 88, 112, 84, 36, 22];
+const RUN_ANK = [2, 14, 18, 4, -22, -16, -4, 6, 6, 2, 2];
+
+// smooth periodic sample of an 11-point table (last point = first) with Catmull-Rom
+function sample(tab, u) {
+  const n = tab.length - 1;
+  const x = u * n;
+  const i = Math.floor(x);
+  const f = x - i;
+  const p0 = tab[(i - 1 + n) % n];
+  const p1 = tab[i % n];
+  const p2 = tab[(i + 1) % n];
+  const p3 = tab[(i + 2) % n];
+  return 0.5 * (2 * p1 + (-p0 + p2) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (-p0 + 3 * p1 - 3 * p2 + p3) * f * f * f);
+}
+function smooth(x) {
+  return x * x * (3 - 2 * x);
 }
