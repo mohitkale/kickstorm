@@ -156,7 +156,8 @@ export class Match {
       }
     if (type === 'freekick') this.buildWall(team, x, z);
     if (team.human && !taker.isKeeper) team.active = taker;
-    this.restart = { type, team, taker, wait: team.human && !taker.isKeeper ? 99 : rand(1.0, 1.6) };
+    // you take your own restarts; if you leave it for 10 s a team-mate takes it for you
+    this.restart = { type, team, taker, wait: team.human && !taker.isKeeper ? 10 : rand(1.0, 1.6) };
     this.emit('restart', { kind: type, team: team.index });
   }
 
@@ -182,9 +183,14 @@ export class Match {
     const v = k.vel;
     // put the ball just in front of the boot
     const d = p.dir;
-    ball.pos.x = p.pos.x + d.x * 0.45;
-    ball.pos.z = p.pos.z + d.z * 0.45;
-    ball.pos.y = BALL.radius + 0.02;
+    // strike the ball from in front of the foot, easing it there rather than snapping
+    const fx = p.pos.x + d.x * 0.45;
+    const fz = p.pos.z + d.z * 0.45;
+    const gap = Math.hypot(ball.pos.x - fx, ball.pos.z - fz);
+    const pull = gap > 0.35 ? 0.35 / gap : 1;
+    ball.pos.x += (fx - ball.pos.x) * pull;
+    ball.pos.z += (fz - ball.pos.z) * pull;
+    ball.pos.y = Math.max(BALL.radius + 0.02, ball.pos.y * 0.5);
     ball.kick(v.vx, v.vy, v.vz, v.spinY || 0, p);
     p.controlCooldown = 0.35;
     p.lastKickAt = this.time;
@@ -309,6 +315,8 @@ export class Match {
   tryTackle(p, slide) {
     if (p.busy || p.lockT > 0) return;
     const ball = this.ball;
+    // nobody may tackle the player taking a throw-in, corner, free kick or goal kick
+    if (this.restart && ball.owner === this.restart.taker && p.team !== this.restart.team) return;
     if (slide) {
       const d = p.dir;
       p.setState('slide', 0.55);
@@ -435,6 +443,7 @@ export class Match {
     }
     if (prev === 'replay') this.emit('replayEnd');
     if (s === 'fulltime') {
+      this.restart = null;
       this.emit('whistle', { kind: 'end' });
       this.emit('fulltime');
       const w = this.winner();
@@ -492,7 +501,11 @@ export class Match {
     const d = p.dir;
     // keepers carry the ball in their hands
     if (p.isKeeper && p.holding) {
-      ball.pos.set(p.pos.x + d.x * 0.35, 1.05, p.pos.z + d.z * 0.35);
+      // gather the ball into the hands over a few frames
+      const kh = 1 - Math.exp(-22 * dt);
+      ball.pos.x += (p.pos.x + d.x * 0.35 - ball.pos.x) * kh;
+      ball.pos.y += (1.05 - ball.pos.y) * kh;
+      ball.pos.z += (p.pos.z + d.z * 0.35 - ball.pos.z) * kh;
       ball.vel.set(p.vel.x, 0, p.vel.z);
       return;
     }
@@ -551,7 +564,20 @@ export class Match {
       return this.clear(p);
     }
     const choice = choosePassTarget(p, team, opp, 0, 0, false);
-    if (choice.target) this.pass(p, choice.target, { power: 0.3 });
+    let target = choice.target;
+    if (!target) {
+      // nobody looks free: give it to the nearest team-mate rather than freeze the game
+      let bd = 1e9;
+      for (const q of team.players) {
+        if (q === p || q.isKeeper) continue;
+        const dq = dist2(q.pos.x, q.pos.z, p.pos.x, p.pos.z);
+        if (dq < bd) {
+          bd = dq;
+          target = q;
+        }
+      }
+    }
+    if (target) this.pass(p, target, { power: 0.3 });
     else this.clear(p);
   }
 
@@ -620,7 +646,10 @@ export class Match {
     if (p.busy && p.state !== 'skill') {
       p.desired.set(0, 0, 0);
     } else {
-      const running = st.m > 0.12;
+      // the taker of a throw-in, corner, goal kick or free kick aims with the stick but stays put
+      const placed = this.restart && hasBall && this.restart.type !== 'kickoff';
+      const running = st.m > 0.12 && !placed;
+      if (placed) p.desired.set(0, 0, 0);
       c.idleStick = running ? 0 : c.idleStick + dt;
       p.sprinting = b.sprint.down && running;
       const max = (p.sprinting ? p.sprintSpeed : PLAYER.jog) * (0.35 + 0.65 * st.m);
@@ -659,7 +688,19 @@ export class Match {
         const lofted = b.pass.heldAtRelease > 0.28;
         const choice = choosePassTarget(p, team, opp, aimDir.x, aimDir.z, aimDir.has || lofted, false);
         let target = choice.target;
-        if (!target && aimDir.has) target = choosePassTarget(p, team, opp, 0, 0, false).target;
+        if (!target) target = choosePassTarget(p, team, opp, 0, 0, false).target;
+        // a pass button press always does something: fall back to the nearest team-mate
+        if (!target) {
+          let bd = 1e9;
+          for (const q of team.players) {
+            if (q === p || q.isKeeper) continue;
+            const dq = dist2(q.pos.x, q.pos.z, p.pos.x, p.pos.z);
+            if (dq < bd) {
+              bd = dq;
+              target = q;
+            }
+          }
+        }
         if (target) {
           const inCrossZone = Math.abs(p.pos.z) > PITCH.halfW * 0.45 && p.pos.x * team.dir > PITCH.halfL * 0.45;
           if (this.restart && this.restart.type === 'corner') this.cross(p);
@@ -1135,11 +1176,13 @@ export class Match {
       }
     }
     if (ball.owner && ball.owner.isKeeper) return;
+    // the ball sits on the line for a throw-in or corner: that is not the ball going out again
+    if (this.restart && ball.owner === this.restart.taker) return;
     if (Math.abs(p.z) > PITCH.halfW + BALL.radius) {
       const last = ball.lastTouch;
       const team = last ? this.other(last.team) : this.teams[0];
       this.emit('out', { kind: 'throw' });
-      this.setupRestart('throw', team, clamp(p.x, -PITCH.halfL + 1, PITCH.halfL - 1), Math.sign(p.z) * (PITCH.halfW + 0.2));
+      this.setupRestart('throw', team, clamp(p.x, -PITCH.halfL + 1, PITCH.halfL - 1), Math.sign(p.z) * (PITCH.halfW - 0.35)); // just inside the line, so the throw does not go straight out again
       return;
     }
     if (Math.abs(p.x) > PITCH.halfL + BALL.radius && !ball.inNet) {
@@ -1218,6 +1261,7 @@ export class Match {
     const ball = this.ball;
     const carrier = ball.owner;
     if (!carrier) return;
+    if (this.restart && carrier === this.restart.taker) return;
     for (const p of this.other(carrier.team).players) {
       if (p.state !== 'slide' || p.slideDone) continue;
       const d = dist2(p.pos.x, p.pos.z, carrier.pos.x, carrier.pos.z);
@@ -1396,6 +1440,7 @@ export class Match {
     const team = this.teams[so.turn];
     const def = this.other(team);
     if (so.phase === 'setup') {
+      so.struck = false;
       this.setupPenalty(team, true);
       so.phase = 'aim';
       so.t = 0;
@@ -1419,7 +1464,14 @@ export class Match {
       const g = def.goal;
       const behind = (ball.pos.x - g.x) * g.side;
       const scored = behind > BALL.radius && Math.abs(ball.pos.z) < PITCH.goalWidth / 2 && ball.pos.y < PITCH.goalHeight && ball.inNet === g;
-      const dead = so.t > 3 || (ball.owner && ball.owner.isKeeper) || behind > 1.5 || ((ball.pos.x - g.x) * g.side < -6 && ball.vel.x * g.side < 0) || (so.t > 1 && ball.vel.length() < 1.5);
+      // judge the kick only once the ball has actually been struck (the run-up can take a moment)
+      if (!so.struck && ball.vel.length() > 3) {
+        so.struck = true;
+        so.t = 0;
+      }
+      const dead = so.struck
+        ? so.t > 3 || (ball.owner && ball.owner.isKeeper) || behind > 1.5 || ((ball.pos.x - g.x) * g.side < -6 && ball.vel.x * g.side < 0) || (so.t > 1 && ball.vel.length() < 1.5)
+        : so.t > 4;
       if (scored || dead) {
         so.kicks[team.index].push(scored);
         so.phase = 'result';

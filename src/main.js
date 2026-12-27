@@ -60,6 +60,7 @@ const weather = new Weather(scene, renderer, stadium, quality);
 let match = null;
 let cup = null;
 let training = null;
+let lastEventTypes = [];
 let paused = false;
 let muted = false;
 let simTime = 0;
@@ -314,6 +315,7 @@ function suggestLandscape() {
 function startMatch() {
   sound.init();
   training = null;
+  document.body.classList.remove('training');
   $('#coach').classList.add('hidden');
   $('#train-done').classList.add('hidden');
   goFullscreen();
@@ -371,6 +373,13 @@ function startMatch() {
 // ---------- training ----------
 const coach = {
   el: $('#coach'),
+  cut() {
+    rig.snap();
+    const f = $('#fade');
+    f.classList.remove('go');
+    void f.offsetWidth;
+    f.classList.add('go');
+  },
   device() {
     if (touch) return 'touch';
     const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter((x) => x && x.connected) : [];
@@ -431,6 +440,7 @@ function startTraining() {
   match.toState('play');
   rig.setMode('play');
   training = new Training(match, coach);
+  document.body.classList.add('training');
   suggestLandscape();
   resize();
 }
@@ -455,6 +465,7 @@ $('#btn-done-menu').addEventListener('click', () => {
 function toMenu() {
   paused = false;
   training = null;
+  document.body.classList.remove('training');
   $('#coach').classList.add('hidden');
   $('#train-done').classList.add('hidden');
   controlsOpen = false;
@@ -498,6 +509,7 @@ function handleEvents() {
   if (!match) return;
   const evs = match.events;
   if (training) for (const e of evs) training.onEvent(e);
+  lastEventTypes = evs.map((e) => e.type);
   for (const e of evs) {
     switch (e.type) {
       case 'kick':
@@ -579,6 +591,10 @@ function handleEvents() {
       case 'slide':
         sound.whoosh(0.5);
         break;
+      case 'restart':
+        // a throw-in, corner, goal kick or free kick: cut to it like a TV director would
+        if (!match.opts.demo) coach.cut();
+        break;
       case 'out':
         sound.whistle('short');
         if (e.kind === 'corner') hud.toast('CORNER');
@@ -591,6 +607,7 @@ function handleEvents() {
         break;
       case 'penaltySet':
         rig.setMode('penalty');
+        coach.cut();
         if (isHuman(e.team)) hud.hint(touch ? 'Aim with the stick, hold SHOOT for power' : 'Aim with the stick, hold K for power');
         else if (isHuman(1 - e.team)) hud.hint(touch ? 'Point the stick left or right, then tap DIVE' : 'Point left or right, then press any button to dive');
         break;
@@ -783,6 +800,7 @@ function tick(dt) {
     if (match.userTeam >= 0) updateHud(dt);
     else {
       fx.setMarker(null, '#fff', false);
+      youArrow.classList.add('hidden');
       fx.setMarker2(null, '#fff', false);
       fx.setAim(null);
       fx.setTarget(null);
@@ -823,12 +841,38 @@ function updateHud(dt) {
   const so = match.state === 'shootout';
   $('#minimap').style.visibility = so ? 'hidden' : '';
   if (!so) hud.minimap(match);
-  if (so && match.shootout.phase !== 'aim') hud.hint(null);
+  pointAtYou(user.active, showMarker);
+  if (so && match.shootout && match.shootout.phase !== 'aim') hud.hint(null);
   screenTimer -= dt;
   if (screenTimer <= 0 && match.state === 'play') {
     screenTimer = 1;
     stadium.drawScreen(match.teams[0].info, match.teams[1].info, match.score[0], match.score[1], match.clockText());
   }
+}
+
+// an arrow at the screen edge when your player is out of shot
+const youArrow = $('#you-arrow');
+const youV = new THREE.Vector3();
+function pointAtYou(p, show) {
+  if (!p || !show) return youArrow.classList.add('hidden');
+  camera.updateMatrixWorld();
+  youV.set(p.pos.x, 1, p.pos.z).project(camera);
+  let { x, y } = youV;
+  if (youV.z > 1) {
+    x = -x;
+    y = -y;
+  }
+  const inside = youV.z <= 1 && Math.abs(x) < 0.97 && Math.abs(y) < 0.97;
+  youArrow.classList.toggle('hidden', inside);
+  if (inside) return;
+  const m = Math.max(Math.abs(x), Math.abs(y)) || 1;
+  const ex = x / m;
+  const ey = y / m;
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const px = ((ex * 0.92 + 1) / 2) * W;
+  const py = ((1 - ey * 0.88) / 2) * H;
+  youArrow.style.transform = `translate(${px}px, ${py}px) rotate(${Math.atan2(-ey * H, ex * W)}rad)`;
 }
 
 // Short reminders of the buttons while you play, until you have passed and shot a few times.
@@ -905,6 +949,9 @@ window.__kickstorm = {
   startTraining,
   get training() {
     return training;
+  },
+  get lastEvents() {
+    return lastEventTypes;
   },
   newCup() {
     cup = new Cup(sel.home);

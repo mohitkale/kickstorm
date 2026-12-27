@@ -23,6 +23,64 @@ export class CameraRig {
     }
   }
 
+  // Move (and if needed pull back) the shot until both the ball and the player you control
+  // sit inside the screen with a margin. The ball always wins if both cannot fit.
+  _frame(tl, tp, ballPos, youPos, extra) {
+    const sc = this._sc || (this._sc = new THREE.PerspectiveCamera());
+    sc.fov = this.cam.fov;
+    sc.aspect = this.cam.aspect;
+    sc.near = this.cam.near;
+    sc.far = this.cam.far;
+    sc.updateProjectionMatrix();
+    const off = tp.clone().sub(tl);
+    const v = new THREE.Vector3();
+    const pts = [new THREE.Vector3(ballPos.x, Math.max(0.1, ballPos.y), ballPos.z), new THREE.Vector3(youPos.x, 1, youPos.z), new THREE.Vector3(youPos.x, 0, youPos.z)];
+    // anything else that should be in shot, like the team-mate a training drill asks you to pass to
+    if (extra) pts.push(new THREE.Vector3(extra.pos.x, 1, extra.pos.z));
+    const mx = 0.84;
+    const my = 0.8;
+    const look = tl.clone();
+    const tryFit = (z) => {
+      look.copy(tl);
+      for (let it = 0; it < 10; it++) {
+        sc.position.copy(look).addScaledVector(off, z);
+        sc.lookAt(look);
+        sc.updateMatrixWorld();
+        let worst = null;
+        let wv = 0;
+        for (const q of pts) {
+          v.copy(q).project(sc);
+          const over = Math.max(Math.abs(v.x) / mx, Math.abs(v.y) / my, v.z > 1 ? 9 : 0);
+          if (over > 1 && over > wv) {
+            wv = over;
+            worst = q;
+          }
+        }
+        if (!worst) return true;
+        look.x += (worst.x - look.x) * 0.3;
+        look.z += (worst.z - look.z) * 0.3;
+      }
+      return false;
+    };
+    for (const z of [1, 1.15, 1.3, 1.45]) {
+      if (tryFit(z)) {
+        tl.copy(look);
+        tp.copy(look).addScaledVector(off, z);
+        return;
+      }
+    }
+    // cannot fit both: frame the ball only
+    pts.length = 1;
+    if (tryFit(1)) {
+      tl.copy(look);
+      tp.copy(look).add(off);
+    }
+  }
+
+  snap() {
+    this.snapFrames = 2;
+  }
+
   shake(amount) {
     this.trauma = Math.min(1, this.trauma + amount);
   }
@@ -69,12 +127,14 @@ export class CameraRig {
         const nearGoal = clamp((Math.abs(bx) - PITCH.halfL * 0.55) / (PITCH.halfL * 0.45), 0, 1);
         const z = this.portrait ? 1.35 : 1;
         const lx = clamp(bx * 0.93, -PITCH.halfL + 6, PITCH.halfL - 6);
-        const lz = clamp(bz * 0.55 - 1.5, -PITCH.halfW * 0.5, PITCH.halfW * 0.35);
+        // the near touchline is under the camera, so look further towards it when the ball goes there
+        const lz = clamp(bz > 0 ? bz * 0.92 - 3 : bz * 0.55 - 1.5, -PITCH.halfW * 0.5, PITCH.halfW * 0.85);
         tl = new THREE.Vector3(lx, 0.5, lz);
         const h = (12.5 - nearGoal * 1.5) * z;
         const d = (21 - nearGoal * 2.5) * z;
         tp = new THREE.Vector3(lx - Math.sign(bx) * nearGoal * 3, h, lz + d);
-        lam = 3.2;
+        // keep up with long balls
+        lam = 3.2 + Math.min(5, ball.vel.length() / 6);
         break;
       }
       case 'goal': {
@@ -109,8 +169,9 @@ export class CameraRig {
         const r = match && match.restart;
         const side = r ? r.team.dir : Math.sign(bx) || 1;
         const gx = side * PITCH.halfL;
-        tl = new THREE.Vector3(gx, 1.3, 0);
-        tp = new THREE.Vector3(gx - side * (PITCH.penaltySpot + 7.5), 2.6, 1.2);
+        // high enough that the ball at the taker's feet stays in shot
+        tl = new THREE.Vector3(gx, 0.6, 0);
+        tp = new THREE.Vector3(gx - side * (PITCH.penaltySpot + 9.5), 3.2, 1.2);
         if (!r && match && match.shootout && match.shootout.phase !== 'aim') {
           // follow the ball a little after the kick
           tl.set(gx, Math.max(1, ball.pos.y), ball.pos.z * 0.6);
@@ -132,6 +193,15 @@ export class CameraRig {
         lam = 2;
         break;
       }
+    }
+    if ((this.mode === 'play' || !this.mode) && match && match.userTeam >= 0) {
+      const you = match.teams[match.userTeam].active;
+      if (you) this._frame(tl, tp, ball.pos, you.pos, match.cameraFocus);
+    }
+    if (this.snapFrames > 0) {
+      // a cut: jump straight to the new shot instead of sweeping across the pitch
+      this.snapFrames--;
+      lam = 1e4;
     }
     this.look.x = damp(this.look.x, tl.x, lam * 1.2, dt);
     this.look.y = damp(this.look.y, tl.y, lam * 1.2, dt);

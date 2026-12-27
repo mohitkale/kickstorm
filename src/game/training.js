@@ -13,7 +13,7 @@ const TEXT = {
     shoot: ['Shoot', 'Hold [K] to power up, let go to shoot. Steer with the arrows'],
     skill: ['Skill move', 'Run at the defender and tap [L] to spin past'],
     tackle: ['Tackle', 'Get close to the player with the ball and tap [K]'],
-    switch: ['Switch player', 'Tap [Q] to take control of the player nearest the ball'],
+    switch: ['Switch player', 'Tap [Q] to take over the team-mate with the ring, nearest the ball'],
     goal: ['Score a goal', 'Beat the defender and the keeper. Everything you learnt counts'],
   },
   pad: {
@@ -23,7 +23,7 @@ const TEXT = {
     shoot: ['Shoot', 'Hold [B] to power up, let go to shoot'],
     skill: ['Skill move', 'Run at the defender and tap [X] to spin past'],
     tackle: ['Tackle', 'Get close to the player with the ball and tap [B]'],
-    switch: ['Switch player', 'Tap [LB] to take control of the player nearest the ball'],
+    switch: ['Switch player', 'Tap [LB] to take over the team-mate with the ring, nearest the ball'],
     goal: ['Score a goal', 'Beat the defender and the keeper'],
   },
   touch: {
@@ -33,7 +33,7 @@ const TEXT = {
     shoot: ['Shoot', 'Hold SHOOT to power up, let go to shoot'],
     skill: ['Skill move', 'Run at the defender and tap SKILL to spin past'],
     tackle: ['Tackle', 'Get close to the player with the ball and tap TACKLE'],
-    switch: ['Switch player', 'Tap SWITCH to take control of the player nearest the ball'],
+    switch: ['Switch player', 'Tap SWITCH to take over the team-mate with the ring, nearest the ball'],
     goal: ['Score a goal', 'Beat the defender and the keeper'],
   },
 };
@@ -71,6 +71,7 @@ export class Training {
     const ball = m.ball;
     const [us, them] = m.teams;
     const d = this.drill;
+    this._setups = (this._setups || 0) + 1;
     this.t = 0;
     this.doneT = -1;
     this.acc = 0;
@@ -107,7 +108,8 @@ export class Training {
     us.active = a;
     if (d === 'move' || d === 'sprint') {
       park(a, -10, 0);
-      ball.place(-30, -PITCH.halfW + 3);
+      a.heading = Math.PI / 2;
+      give(a);
     } else if (d === 'pass') {
       park(a, -8, 2);
       park(b2, 0, -5);
@@ -136,9 +138,10 @@ export class Training {
       this.carrier = x;
       this.focus = x;
     } else if (d === 'switch') {
-      park(a, -20, 10);
-      park(b2, 4, -2);
-      park(x, 12, -2);
+      park(a, 2, 9);
+      park(b2, 8, -1);
+      park(x, 13, -2);
+      this.focus = b2;
       ball.place(x.pos.x - 0.6, x.pos.z);
       ball.owner = x;
       ball.lastTouch = x;
@@ -155,12 +158,21 @@ export class Training {
       us.ctl.switchCooldown = 0;
     }
     const [title, text] = this.text();
+    if (this.ui.cut) this.ui.cut();
     this.ui.show(this.step + 1, DRILLS.length, title, text);
   }
 
   // runs inside the match update, after the AI, so drills can move players
   hook(dt) {
     const m = this.match;
+    const a = this.user.active;
+    if ((this.drill === 'move' || this.drill === 'sprint') && a) {
+      // a soft fence keeps you (and the ball) on the pitch while you practise running
+      const lx = PITCH.halfL - 3;
+      const lz = PITCH.halfW - 3;
+      if (Math.abs(a.pos.x) > lx && a.desired.x * Math.sign(a.pos.x) > 0) a.desired.x = 0;
+      if (Math.abs(a.pos.z) > lz && a.desired.z * Math.sign(a.pos.z) > 0) a.desired.z = 0;
+    }
     if (this.drill === 'tackle' && this.carrier && m.ball.owner === this.carrier) {
       // the attacker dribbles slowly at you
       const p = this.carrier;
@@ -188,7 +200,8 @@ export class Training {
     this.ui.praise(msg || PRAISE[this.step % PRAISE.length]);
   }
 
-  retry(msg) {
+  retry(msg, why) {
+    this._why = why;
     this.ui.praise(msg);
     this.doneT = -1;
     this.retryT = this.t + 1.4;
@@ -210,6 +223,7 @@ export class Training {
       if (this.t >= this.doneT) this.next();
       return;
     }
+    m.cameraFocus = this.doneT < 0 ? this.focus : null;
     if (this.retryT) return;
     if (m.state !== 'play' && d !== 'goal') return;
     if (d === 'move' && p) {
@@ -229,7 +243,7 @@ export class Training {
     const out = m.restart || (d === 'goal' && m.state === 'play' && m.ball.owner && m.ball.owner.team.index === 1 && m.ball.owner.isKeeper);
     const lost = (d === 'pass' || d === 'skill' || d === 'shoot') && m.ball.owner && m.ball.owner.team.index === 1;
     const passedYou = d === 'tackle' && this.carrier && this.carrier.pos.x < (p ? p.pos.x : 0) - 8;
-    if (out || lost || passedYou || this.t > 40) this.retry(d === 'goal' && out ? 'Saved! Have another go' : 'Let us try that again');
+    if (out || lost || passedYou || (d === 'tackle' && this.t > 30)) this.retry(d === 'goal' && out ? 'Saved! Have another go' : 'Let us try that again', out ? 'out:' + (m.restart ? m.restart.type : 'keeper') : lost ? 'lost' : passedYou ? 'passed' : 'timeout');
   }
 
   next() {

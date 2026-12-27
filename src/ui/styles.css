@@ -277,3 +277,16 @@ body.portrait .top-right #btn-help, body.portrait .top-right #btn-mute { display
   .crest .tname { font-size: 13px; }
   .vs { font-size: 16px; }
 }
+
+/* a quick dip to black when a drill or restart cuts to a new scene */
+#fade { position: fixed; inset: 0; background: #05060f; opacity: 0; pointer-events: none; z-index: 1; }
+#fade.go { animation: dip .45s ease-out; }
+@keyframes dip { 0% { opacity: .95; } 100% { opacity: 0; } }
+
+/* points at your player when the camera has to stay on the ball */
+#you-arrow { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; pointer-events: none !important; }
+#you-arrow i { position: absolute; inset: 0; background: #fff; clip-path: polygon(100% 50%, 20% 0, 38% 50%, 20% 100%); filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
+
+/* in training the coach panel owns the top of the screen: toasts and the rotate tip go lower */
+body.training #toast { top: 44%; }
+body.training #rotate { top: auto; bottom: calc(230px + var(--safe-b)); }
