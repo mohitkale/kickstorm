@@ -13,8 +13,8 @@ before(async () => {
 });
 after(() => server?.close());
 
-// side by side: most of the time is spent waiting for the match
-describe('smoke', { concurrency: true }, () => {
+// one at a time: without a graphics card, one Chrome already keeps the processor busy
+describe('smoke', () => {
   for (const [name, view] of [
     ['laptop', { width: 1280, height: 720 }],
     ['phone', { width: 844, height: 390, touch: true }],
@@ -32,7 +32,10 @@ describe('smoke', { concurrency: true }, () => {
       await page.click('#btn-play');
       await page.until("!document.querySelector('#controls').classList.contains('hidden')");
       await page.click('#btn-controls-ok');
-      await page.until("__kickstorm.match.state === 'play' && !__kickstorm.match.opts.demo", 60);
+      await page.until('!__kickstorm.match.opts.demo');
+      // fast-forward to the whistle, which takes minutes on a computer without a graphics card
+      await page.evaluate("for (let i = 0; i < 300 && __kickstorm.match.state !== 'play'; i++) __kickstorm.simulate(0.1)");
+      assert.equal(await page.evaluate('__kickstorm.match.state'), 'play');
 
       // take the kick-off and check that the match really moves on
       if (view.touch) await page.click('[data-btn="pass"]');
