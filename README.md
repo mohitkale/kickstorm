@@ -8,6 +8,7 @@ Lifelike footballers, skill moves, power shots that curl, keepers that fly, a cr
 
 ### [▶ Play now in your browser](https://mohitkale.github.io/kickstorm/)
 
+[![Checks](https://github.com/mohitkale/kickstorm/actions/workflows/checks.yml/badge.svg)](https://github.com/mohitkale/kickstorm/actions/workflows/checks.yml)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-ffd23f.svg)](LICENSE)
 [![Built with three.js](https://img.shields.io/badge/built%20with-three.js-000000.svg?logo=three.js)](https://threejs.org)
 [![Mobile friendly](https://img.shields.io/badge/mobile-touch%20controls-1f6bff.svg)](#controls)
@@ -40,6 +41,10 @@ Lifelike footballers, skill moves, power shots that curl, keepers that fly, a cr
 
 ## Play it
 
+**[Play the hosted version](https://mohitkale.github.io/kickstorm/)**: nothing to install and no account. New players are offered a short training session first.
+
+To run it yourself you need [Node.js](https://nodejs.org) 22.12 or newer:
+
 ```bash
 git clone https://github.com/mohitkale/kickstorm.git
 cd kickstorm
@@ -47,9 +52,18 @@ npm install
 npm run dev
 ```
 
-Open the address it prints, or just [play the hosted version](https://mohitkale.github.io/kickstorm/). To try it on your phone, open the **Network** address shown by `npm run dev` while your phone is on the same Wi-Fi.
+Open the address it prints. To try it on your phone, open the **Network** address shown by `npm run dev` while your phone is on the same Wi-Fi.
 
 `npm run build` creates a static site in `dist/` that you can host anywhere (GitHub Pages, Netlify, Cloudflare Pages, any web server).
+
+## Tests
+
+```bash
+npm test              # match rules: scoring, clock, fouls and penalty shootouts
+npm run test:browser  # builds the game, then plays it in Chrome at laptop and phone size
+```
+
+The browser test starts a real match and fails if anything is logged as an error. It uses the Google Chrome you already have; set `CHROME_PATH` if it is somewhere unusual. Both run on every pull request.
 
 ## Controls
 
