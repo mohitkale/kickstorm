@@ -330,3 +330,34 @@ body:not(.touch) #minimap { left: calc(12px + var(--safe-l)); transform: none; }
 body.training #hint { display: none; }
 /* the end-of-training card fully covers the game and takes every tap */
 #train-done { background: rgba(5, 6, 15, .94); pointer-events: auto; z-index: 20; }
+
+/* share a goal: the button during the replay, and the card that makes the clip */
+.share-goal { position: absolute; left: 50%; bottom: calc(9vh + 14px); transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 10px; padding: 10px 18px; border: 0; border-radius: 999px; background: #ffd23f; color: #10121f; font-weight: 900; font-size: 15px; white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+.share-goal .cap { min-width: 24px; height: 24px; font-size: 12px; box-shadow: 0 2px 0 #9aa0b8; }
+body.portrait.touch .share-goal { bottom: 240px; }
+#share { background: rgba(5, 6, 15, .92); z-index: 9; }
+#share .menu-card { background: #121528; margin: auto; }
+#share h2 { margin: 0; font-style: italic; }
+#share-who { margin: 2px 0 10px; font-weight: 800; color: var(--hot); }
+.share-view { display: flex; justify-content: center; }
+.share-view > * { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; background: #000; }
+.share-view > .tall { width: auto; height: 48vh; height: 48dvh; aspect-ratio: 9 / 16; }
+.share-bar { height: 5px; margin: 10px 0 6px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; }
+.share-bar i { display: block; width: 0; height: 100%; background: var(--hot); }
+#share-status { margin: 0 0 6px; font-weight: 700; font-size: 14px; }
+/* short screens: the clip on the left, everything else beside it */
+@media (max-height: 520px) {
+  #share .menu-card { display: grid; grid-template-columns: 1.35fr 1fr; column-gap: 16px; align-content: center; width: min(820px, 100%); padding: 12px 16px; }
+  #share .menu-card > * { grid-column: 2; }
+  #share .share-view { grid-column: 1; grid-row: 1 / span 9; align-self: center; }
+  #share .cta, #share .secondary { margin-top: 6px; padding: 9px; font-size: 15px; }
+}
+.ft-more { display: flex; gap: 8px; }
+#fulltime .menu-card { margin: auto; }
+@media (max-height: 460px) {
+  #fulltime .ft-score { margin: 0; }
+  #fulltime .ft-score b { font-size: 36px; }
+  #fulltime .ft-result { margin-bottom: 4px; }
+  #fulltime .ft-stats { margin-bottom: 4px; font-size: 13px; }
+  #fulltime .ft-stats td { padding: 2px 5px; }
+}

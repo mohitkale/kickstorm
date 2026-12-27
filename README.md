@@ -29,6 +29,7 @@ Lifelike footballers, skill moves, power shots that curl, keepers that fly, a cr
 - **Weather and time of day**: day, dusk or night under the floodlights, in clear skies, rain (the ball skids) or snow (the ball slows)
 - **Full 3D stadium** with an animated crowd of thousands, Mexican waves, phone flashes, floodlights, scrolling ad boards and big screens
 - **Big goal moments**: slow motion, camera shake, confetti, fireworks, a roaring crowd and an instant replay from two angles
+- **Share your goals**: save any goal as a short video, or send it straight from your phone. It is made on your device: no account, no upload
 - **Smart opponents**: teams press, cover, make runs in behind and pick passes; goalkeepers position, dive, catch and parry
 - **Ball physics** with air drag, curl (Magnus effect), bounces, the woodwork and springy nets that bulge
 - **Plays anywhere**: touch stick and buttons on phones and tablets, keyboard on laptops, and gamepads
@@ -76,6 +77,7 @@ The browser test starts a real match and fails if anything is logged as an error
 | Sprint | Push the stick to the edge of its ring | Shift | RB |
 | Tackle / slide / switch player (defending) | TACKLE / SLIDE / SWITCH | K / L / J or Q | B / X / A |
 | Pause | ❚❚ | Esc or P | |
+| Share the goal (during its replay) | Share this goal | V | |
 | Penalty as keeper: pick a side, then dive | Stick + any button | Direction + any action key | Stick + any button |
 
 When you are defending and take your thumb off the stick, your player closes down the ball for you, so phone play never feels like a fight with the controls. You can turn this off in Settings.
@@ -89,6 +91,22 @@ When you are defending and take your thumb off the stick, your player closes dow
 | Sprint / Switch | Left Shift / R | Right Shift / M (or numpad 0) |
 
 Two gamepads also work: each pad drives one player.
+
+## Share a goal
+
+Tap **Share this goal** during a replay (or press V), or **Share your last goal** at full time. The game plays the goal back once, records it, and gives you a clip of about nine seconds with the score and the scorer on it: wide on a laptop, upright on a phone held upright. Send it with your phone's share menu, or save the video or a picture.
+
+<img src="docs/media/share.jpg" alt="The share card on a phone: a clip of the goal with Share, Save video and Save picture buttons" width="480" />
+
+Nothing is recorded until you ask, so matches run at full speed, and nothing leaves your device until you share it. The clip has no sound.
+
+| Browser | What you get |
+| --- | --- |
+| Chrome and Edge 126 or newer, Safari 14.1 or newer (iOS 14) | Video, as MP4 where the device can encode it |
+| Firefox, older Chrome and Edge | Video, as WebM. Some chat apps and iPhones will not play WebM |
+| Anything that cannot record a canvas | A picture of the goal |
+
+The **Share** button needs a browser that can share files: Chrome on Android, Safari, Chrome 128+ and Edge on a computer. Firefox on a computer cannot, so there you save the file instead.
 
 ## How it is built
 

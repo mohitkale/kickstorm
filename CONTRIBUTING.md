@@ -13,7 +13,7 @@ npm run dev        # opens on http://localhost:5173 and on your LAN for phone te
 
 `npm run build` makes a static build in `dist/` that you can host anywhere.
 
-Before you open a pull request, run `npm test` (match rules, about a second) and `npm run test:browser` (plays the built game in your installed Chrome). If you change a rule, add or update a test in `test/unit/`: `helpers.js` there gives you a real match without a renderer.
+Before you open a pull request, run `npm test` (match rules, about a second) and `npm run test:browser` (plays the built game in your installed Chrome). `node test/browser/frame-times.js` prints frame times with and without a goal clip being recorded; add `phone` for a phone-sized screen and a slowed-down processor. If you change a rule, add or update a test in `test/unit/`: `helpers.js` there gives you a real match without a renderer.
 
 Useful URL flags while developing:
 
