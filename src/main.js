@@ -14,6 +14,7 @@ import { Cup } from './game/cup.js';
 import { Training } from './game/training.js';
 import { CameraRig } from './game/camera.js';
 import { Hud } from './ui/hud.js';
+import { ShareCard } from './ui/share.js';
 import { loadHumanAssets } from './actors/humanModel.js';
 
 const $ = (s) => document.querySelector(s);
@@ -67,11 +68,15 @@ let muted = false;
 let simTime = 0;
 let slowmo = 1;
 let hitStop = 0;
+let clipping = false; // a goal clip is being drawn: the renderer has the clip's size, not the window's
+let replayGoal = null; // the goal the current replay shows
+let myGoal = null; // the last goal a person scored in this match, offered again at full time
 const colA = new THREE.Color();
 const colB = new THREE.Color();
 const reduced = () => settings.motion === 'reduced';
 
 function resize() {
+  if (clipping) return;
   const w = window.innerWidth;
   const h = window.innerHeight;
   renderer.setSize(w, h, false);
@@ -220,7 +225,9 @@ $('#btn-mute').addEventListener('click', () => {
   $('#btn-pause-sound').textContent = muted ? 'Sound: off' : 'Sound: on';
 });
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyV' && !share.open && match && match.state === 'replay') return shareGoal(replayGoal);
   if (e.code === 'Escape' || e.code === 'KeyP') {
+    if (share.open) return e.code === 'Escape' && share.close();
     if (controlsOpen) return;
     if (match && !match.opts.demo && match.state !== 'fulltime') setPaused(!paused);
   }
@@ -262,6 +269,68 @@ function setPaused(p) {
   paused = p;
   $('#pausemenu').classList.toggle('hidden', !p);
 }
+
+// ---------- share a goal ----------
+let beforeClip = null;
+const share = new ShareCard({
+  quality,
+  isPortrait: () => window.innerHeight > window.innerWidth,
+  // borrow the match's players, ball and camera for the clip, and put them back afterwards
+  begin(goal, w, h) {
+    beforeClip = {
+      players: match.teams.map((t) => t.players.map((p) => p.snapshot())),
+      pos: ball.pos.clone(),
+      turn: ball.mesh.quaternion.clone(),
+      hot: ball.hot,
+      frames: match.replayFrozen,
+      step: match.replayStep,
+      camera: rig.mode,
+    };
+    clipping = true;
+    match.replayFrozen = goal.frames;
+    fx.setMarker(null, '#fff', false);
+    fx.setMarker2(null, '#fff', false);
+    fx.setAim(null);
+    fx.setTarget(null);
+    rig.trauma = 0;
+    rig.mode = 'replay';
+    rig.modeT = 0;
+    renderer.setPixelRatio(1);
+    renderer.setSize(w, h, false);
+    rig.resize(w / h);
+  },
+  draw(step, dt) {
+    match.replayStep = step;
+    match.applyReplayFrame();
+    renderWorld(dt, 0);
+    return canvas;
+  },
+  end() {
+    const b = beforeClip;
+    match.teams.forEach((t, i) => t.players.forEach((p, k) => p.applySnapshot(b.players[i][k])));
+    ball.pos.copy(b.pos);
+    ball.mesh.quaternion.copy(b.turn);
+    ball.hot = b.hot;
+    match.replayFrozen = b.frames;
+    match.replayStep = b.step;
+    rig.setMode(b.camera);
+    rig.snap();
+    clipping = false;
+    renderer.setPixelRatio(dpr);
+    resize();
+  },
+});
+function shareGoal(goal) {
+  if (!goal || share.open) return;
+  paused = true;
+  share.show(goal, () => {
+    paused = false;
+    // the clip was the replay, so go straight on to the kick-off
+    if (match.state === 'replay') match.toState('post');
+  });
+}
+$('#btn-share-goal').addEventListener('click', () => shareGoal(replayGoal));
+$('#btn-share-last').addEventListener('click', () => shareGoal(myGoal));
 
 // Full screen: the Fullscreen API where the browser has it (Android, desktop, iPad).
 // iPhone Safari has none for a page, so there the game fills the visible area and
@@ -332,6 +401,7 @@ function startMatch() {
   $('#coach').classList.add('hidden');
   $('#train-done').classList.add('hidden');
   goFullscreen();
+  replayGoal = myGoal = null;
   if (match) match.dispose();
   const homeIdx = sel.home;
   const awayIdx = cup ? cup.nextOpponent : sel.away;
@@ -579,6 +649,17 @@ function handleEvents() {
         const team = match.teams[e.team];
         const t = team.info;
         hud.setScore(match.score[0], match.score[1], e.team);
+        replayGoal = {
+          home: match.teams[0].info,
+          away: match.teams[1].info,
+          score: match.score.slice(),
+          team: t,
+          teamIndex: e.team,
+          number: e.scorer.number,
+          ownGoal: e.ownGoal,
+          clock: match.goldenGoal ? 'GOLDEN GOAL' : `${Math.min(90, Math.floor((match.time / match.duration) * 90) + 1)}'`,
+          frames: [],
+        };
         const big = e.from > 22 ? 'long' : e.header ? 'header' : 'normal';
         if (!training) hud.goalBanner(e.ownGoal ? 'OWN GOAL!' : 'GOAL!', `${e.ownGoal ? '' : pick(lines[big]) + '   '}${e.scorer ? '#' + e.scorer.number + ' ' : ''}${t.name.toUpperCase()}`);
         sound.goalRoar();
@@ -677,6 +758,9 @@ function handleEvents() {
         break;
       }
       case 'replayStart':
+        replayGoal.frames = match.replayFrozen;
+        if (isHuman(replayGoal.teamIndex) && !replayGoal.ownGoal) myGoal = replayGoal;
+        $('#btn-share-goal').classList.toggle('hidden', !!match.opts.demo);
         coach.cut('REPLAY');
         hud.goalBanner(null);
         hud.replay(true);
@@ -765,6 +849,7 @@ function showFullTime() {
           ['Fouls', match.fouls[0], match.fouls[1]],
         ];
   $('#fulltime .ft-stats').innerHTML = rows.map((r) => `<tr><td>${r[1]}</td><td>${r[0]}</td><td>${r[2]}</td></tr>`).join('');
+  $('#btn-share-last').classList.toggle('hidden', !myGoal);
   $('#fulltime').classList.remove('hidden');
   hud.show(false);
 }
@@ -813,6 +898,11 @@ function tick(dt) {
   simTime += dt;
   input.update(dt);
 
+  if (share.job) {
+    share.update();
+    input.endFrame();
+    return;
+  }
   if (match && !paused) {
     // time scale: goal slow-mo eases back to normal, tiny hit-stop on power shots
     if (match.state === 'goal') slowmo = Math.min(1, slowmo + dt * 0.45);
@@ -943,18 +1033,22 @@ function updateSafeArea() {
   rig.safe = { top: 1 - (2 * top) / H, bottom: -1 + (2 * bottom) / H };
 }
 
-function renderFrame(dt) {
-  updateSafeArea();
+function renderWorld(dt, ballDt) {
   if (match) {
     for (const t of match.teams) for (const p of t.players) p.render();
   }
-  ball.render(match && match.state === 'replay' ? 0 : dt);
+  ball.render(ballDt);
   fx.update(dt * (match ? slowmo : 1));
   pitch.update(simTime);
   stadium.update(dt, simTime, colA, colB);
   weather.update(dt, camera);
   rig.update(dt, match, ball);
   if (!window.__kickstorm || !window.__kickstorm.noRender) renderer.render(scene, camera);
+}
+
+function renderFrame(dt) {
+  updateSafeArea();
+  renderWorld(dt, match && match.state === 'replay' ? 0 : dt);
 
   // adaptive resolution keeps phones smooth
   if (manual) return;
@@ -1018,6 +1112,7 @@ window.__kickstorm = {
   rig,
   weather,
   applySettings,
+  share,
   rendererInfo() {
     const r = renderer.info.render;
     return { calls: r.calls, triangles: r.triangles, crowd: stadium.crowdCount, dpr: renderer.getPixelRatio(), quality };
