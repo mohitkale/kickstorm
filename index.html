@@ -19,12 +19,15 @@
     <link rel="canonical" href="https://mohitkale.github.io/kickstorm/" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <script type="module" crossorigin src="./assets/index-CEBu6hD6.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-WDCqS0iP.css">
+    <link rel="apple-touch-icon" href="./icon-180.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Kickstorm" />
+    <script type="module" crossorigin src="./assets/index-DvrqRLH1.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-kUNkEV_K.css">
   </head>
   <body>
     <canvas id="game"></canvas>
-    <div id="fade"></div>
+    <div id="fade"><b></b></div>
 
     <div id="ui">
       <!-- in-match HUD -->
@@ -47,6 +50,7 @@
           <div class="c-title"></div>
           <div class="c-text"></div>
           <div class="c-praise"></div>
+          <div class="c-next hidden"><span></span><button id="btn-coach-next">Next ›</button></div>
           <button id="btn-coach-skip" class="c-skip">Skip</button>
         </div>
         <div id="you-arrow" class="hidden"><i></i></div>
@@ -189,6 +193,19 @@
           <p class="tip">The ? button during a match shows the controls again any time.</p>
           <button id="btn-done-play" class="cta">Play a match</button>
           <button id="btn-done-menu" class="secondary">Main menu</button>
+        </div>
+      </div>
+
+      <div id="a2hs" class="screen hidden">
+        <div class="menu-card narrow">
+          <h2>Play full screen</h2>
+          <p class="tip">iPhone and iPad browsers, Chrome included, can't put a web game in full screen. Add Kickstorm to your Home Screen and open it from there, and it plays with no browser bars.</p>
+          <ol class="a2hs-steps">
+            <li>Tap <b>Share</b> <span class="share-ico">⬆︎</span>. In Chrome it's at the top right, in Safari at the bottom.</li>
+            <li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+            <li>Open <b>Kickstorm</b> from your Home Screen.</li>
+          </ol>
+          <button class="cta" data-close="a2hs">Got it</button>
         </div>
       </div>
 
