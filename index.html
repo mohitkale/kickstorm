@@ -22,8 +22,8 @@
     <link rel="apple-touch-icon" href="./icon-180.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Kickstorm" />
-    <script type="module" crossorigin src="./assets/index-DvrqRLH1.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-kUNkEV_K.css">
+    <script type="module" crossorigin src="./assets/index-CormOIfn.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CxyvCafF.css">
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -61,7 +61,7 @@
         <div id="stamina"><i></i></div>
         <div id="shootout" class="hidden"><div class="row" data-team="0"><b class="n"></b><span class="dots"></span></div><div class="row" data-team="1"><b class="n"></b><span class="dots"></span></div></div>
         <div id="weather-tag"></div>
-        <div id="letterbox" class="hidden"><div class="bar top"></div><div class="bar bottom"></div><div class="tag">REPLAY</div></div>
+        <div id="letterbox" class="hidden"><div class="bar top"></div><div class="bar bottom"></div><div class="tag">REPLAY</div><button id="btn-share-goal" class="share-goal">Share this goal<span class="cap desktop-only">V</span></button></div>
         <div id="goal-banner" class="hidden"><div class="word">GOAL!</div><div class="who"></div></div>
 
         <div id="touch" class="hidden">
@@ -263,7 +263,27 @@
           <div class="ft-result"></div>
           <table class="ft-stats"></table>
           <button id="btn-again" class="cta">Play again</button>
-          <button id="btn-menu" class="secondary">Main menu</button>
+          <div class="ft-more">
+            <button id="btn-share-last" class="secondary hidden">Share your last goal</button>
+            <button id="btn-menu" class="secondary">Main menu</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="share" class="screen hidden">
+        <div class="menu-card narrow">
+          <h2>Share this goal</h2>
+          <p id="share-who"></p>
+          <div class="share-view">
+            <canvas id="share-canvas"></canvas>
+            <video id="share-video" class="hidden" muted loop playsinline></video>
+          </div>
+          <div class="share-bar"><i id="share-progress"></i></div>
+          <p id="share-status" role="status"></p>
+          <button id="btn-share-send" class="cta hidden">Share</button>
+          <button id="btn-share-save" class="cta hidden">Save video</button>
+          <button id="btn-share-photo" class="secondary hidden">Save picture</button>
+          <button id="btn-share-close" class="secondary">Back to the game</button>
         </div>
       </div>
 
