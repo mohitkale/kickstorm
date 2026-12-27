@@ -2,7 +2,7 @@
 // https://chromedevtools.github.io/devtools-protocol/
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -30,8 +30,13 @@ function chromePath() {
   return path;
 }
 
-export async function launchChrome({ args = [] } = {}) {
+// `preferences` are Chrome's own settings, as its settings page saves them in the profile
+export async function launchChrome({ args = [], preferences } = {}) {
   const profile = await mkdtemp(join(tmpdir(), 'kickstorm-chrome-'));
+  if (preferences) {
+    await mkdir(join(profile, 'Default'));
+    await writeFile(join(profile, 'Default', 'Preferences'), JSON.stringify(preferences));
+  }
   const child = spawn(
     chromePath(),
     ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', '--enable-unsafe-swiftshader', ...args, 'about:blank'],

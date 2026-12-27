@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TEAMS, DT, PITCH, BALL } from './core/constants.js';
 import { isTouchDevice, isLowEndDevice, fxPick as pick, fxRand as rand, seedRandom } from './core/util.js';
+import { load, save } from './core/storage.js';
 import { buildPitch } from './world/pitch.js';
 import { Goal } from './world/goal.js';
 import { Stadium } from './world/stadium.js';
@@ -26,7 +27,15 @@ const quality = params.get('quality') || (isLowEndDevice() ? 'low' : touch ? 'me
 
 // ---------- renderer & world ----------
 const canvas = $('#game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality !== 'low', powerPreference: 'high-performance' });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: quality !== 'low', powerPreference: 'high-performance' });
+} catch (e) {
+  // no WebGL: say so instead of loading forever, and let the error stop the rest of the start-up
+  $('#loading .spinner').classList.add('hidden');
+  $('#no-webgl').classList.remove('hidden');
+  throw e;
+}
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -49,8 +58,8 @@ const BASE_ROLL = BALL.rollFriction;
 const sel = { home: 0, away: 1, difficulty: 'normal', duration: 240, size: 7, mode: 'quick' };
 const settings = { sky: 'random', weather: 'clear', assist: 'on', motion: 'full', colorblind: 'off', bigbuttons: 'off', lefty: 'off', volume: '1' };
 try {
-  Object.assign(sel, JSON.parse(localStorage.getItem('kickstorm.sel') || '{}'));
-  Object.assign(settings, JSON.parse(localStorage.getItem('kickstorm.settings') || '{}'));
+  Object.assign(sel, JSON.parse(load('kickstorm.sel') || '{}'));
+  Object.assign(settings, JSON.parse(load('kickstorm.settings') || '{}'));
 } catch (e) {
   /* ignore */
 }
@@ -100,7 +109,7 @@ function applySettings() {
   for (const seg of document.querySelectorAll('[data-set]')) {
     for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', settings[seg.dataset.set] === b.dataset.v);
   }
-  localStorage.setItem('kickstorm.settings', JSON.stringify(settings));
+  save('kickstorm.settings', JSON.stringify(settings));
 }
 for (const seg of document.querySelectorAll('[data-set]')) {
   seg.addEventListener('click', (e) => {
@@ -158,7 +167,7 @@ function refreshMenu() {
   $('[data-opt="duration"]').style.display = sel.mode === 'pens' ? 'none' : '';
   $('#btn-play').textContent = sel.mode === 'cup' ? 'START THE CUP' : sel.mode === 'pens' ? 'TAKE PENALTIES' : 'KICK OFF';
   stadium.recolor(TEAMS[sel.home], TEAMS[sel.away]);
-  localStorage.setItem('kickstorm.sel', JSON.stringify(sel));
+  save('kickstorm.sel', JSON.stringify(sel));
   if (match && match.opts.demo && (match.opts.home !== TEAMS[sel.home] || match.opts.away !== TEAMS[sel.away] || match.size !== sel.size)) startDemo();
 }
 for (const [id, key] of [['#pick-home', 'home'], ['#pick-away', 'away']]) {
@@ -251,7 +260,7 @@ function hideControls() {
   $('#controls').classList.add('hidden');
   controlsOpen = false;
   paused = false;
-  localStorage.setItem('kickstorm.controlsSeen', '1');
+  save('kickstorm.controlsSeen', '1');
 }
 $('#btn-controls-ok').addEventListener('click', hideControls);
 $('#btn-help').addEventListener('click', () => {
@@ -376,9 +385,9 @@ if (touch && fsAvailable) document.addEventListener('click', () => goFullscreen(
 document.addEventListener('fullscreenchange', syncFsButtons);
 document.addEventListener('webkitfullscreenchange', syncFsButtons);
 syncFsButtons();
-if (fsHelp && !localStorage.getItem('kickstorm.a2hs')) {
+if (fsHelp && !load('kickstorm.a2hs')) {
   // once, the first time: show how to get full screen on iPhone
-  localStorage.setItem('kickstorm.a2hs', '1');
+  save('kickstorm.a2hs', '1');
   setTimeout(() => $('#a2hs').classList.remove('hidden'), 1200);
 }
 
@@ -445,10 +454,10 @@ function startMatch() {
   stadium.cheer(1, 0.6);
   sound.crowdSwell(1, 4);
   // first time, or new to two players: show the controls before kick-off
-  const seen = localStorage.getItem('kickstorm.controlsSeen');
-  const seenDuo = localStorage.getItem('kickstorm.duoSeen');
+  const seen = load('kickstorm.controlsSeen');
+  const seenDuo = load('kickstorm.duoSeen');
   if (!seen || (versus && !seenDuo)) showControls(true);
-  if (versus) localStorage.setItem('kickstorm.duoSeen', '1');
+  if (versus) save('kickstorm.duoSeen', '1');
   const title = cup ? `${cup.stageName.toUpperCase()}` : sel.mode === 'pens' ? 'PENALTY SHOOTOUT' : `${home.short}  VS  ${away.short}`;
   hud.callout(title);
   resize();
@@ -503,9 +512,9 @@ const coach = {
     row.querySelector('span').textContent = `✓ Next: ${nextTitle} in ${n}`;
   },
   done() {
-    localStorage.setItem('kickstorm.trained', '1');
-    localStorage.setItem('kickstorm.controlsSeen', '1');
-    localStorage.setItem('kickstorm.learnt', '1');
+    save('kickstorm.trained', '1');
+    save('kickstorm.controlsSeen', '1');
+    save('kickstorm.learnt', '1');
     learnt = true;
     this.el.classList.add('hidden');
     $('#touch').classList.add('hidden');
@@ -550,7 +559,7 @@ function startTraining() {
 $('#btn-train').addEventListener('click', startTraining);
 $('#btn-offer-train').addEventListener('click', startTraining);
 $('#btn-offer-skip').addEventListener('click', () => {
-  localStorage.setItem('kickstorm.trained', 'skipped');
+  save('kickstorm.trained', 'skipped');
   $('#train-offer').classList.add('hidden');
 });
 $('#btn-coach-skip').addEventListener('click', () => training && training.skip());
@@ -1010,13 +1019,13 @@ function pointAtYou(p, show) {
 }
 
 // Short reminders of the buttons while you play, until you have passed and shot a few times.
-let learnt = localStorage.getItem('kickstorm.learnt') === '1';
+let learnt = load('kickstorm.learnt') === '1';
 function coachHint(user, hasBall) {
   if (match.humans.length !== 1 || training) return null;
   const s = match.stats[match.userTeam];
   if (!learnt && s.passes >= 3 && s.shots >= 2) {
     learnt = true;
-    localStorage.setItem('kickstorm.learnt', '1');
+    save('kickstorm.learnt', '1');
   }
   if (learnt && match.time > 25) return null;
   if (touch) return hasBall ? 'Tap PASS  ·  hold SHOOT, let go to shoot  ·  SKILL to dodge' : 'TACKLE near the ball  ·  SLIDE to slide in  ·  SWITCH to change player';
@@ -1082,7 +1091,7 @@ loadHumanAssets(quality === 'low' ? 'low' : quality === 'medium' ? 'high' : 'ful
       $('#loading').classList.add('done');
       setTimeout(() => $('#loading').classList.add('hidden'), 600);
       window.__kickstormReady = true;
-      if (!localStorage.getItem('kickstorm.trained') && !params.has('manual')) $('#train-offer').classList.remove('hidden');
+      if (!load('kickstorm.trained') && !params.has('manual')) $('#train-offer').classList.remove('hidden');
     });
   });
 
