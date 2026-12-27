@@ -11,7 +11,7 @@
   --safe-t: env(safe-area-inset-top, 0px);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #05060f; color: #fff; font-family: var(--font); touch-action: none; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+html, body { margin: 0; height: 100%; height: 100dvh; overflow: hidden; background: #05060f; color: #fff; font-family: var(--font); touch-action: none; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
 #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
 #ui > * { pointer-events: auto; }
@@ -108,9 +108,9 @@ button { font-family: inherit; cursor: pointer; }
 .ft-stats td { padding: 5px; border-bottom: 1px solid rgba(255,255,255,.08); }
 .ft-stats td:first-child, .ft-stats td:last-child { width: 25%; font-weight: 900; }
 .ft-stats td:nth-child(2) { opacity: .7; }
-#rotate { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(5,6,15,.6); pointer-events: none; text-align: center; padding: 30px; }
-#rotate div { font-size: 54px; animation: spin 2.4s ease-in-out infinite; }
-#rotate p { font-weight: 800; }
+#rotate { position: absolute; top: calc(70px + var(--safe-t)); left: 50%; transform: translate(-50%, -10px); background: rgba(10, 14, 34, .85); border: 1px solid rgba(255,255,255,.18); border-radius: 999px; padding: 8px 16px; font-weight: 800; font-size: 14px; white-space: nowrap; pointer-events: none !important; opacity: 0; transition: opacity .4s, transform .4s; z-index: 7; }
+#rotate.show { opacity: 1; transform: translate(-50%, 0); }
+#rotate span { display: inline-block; margin-right: 6px; animation: spin 2.4s ease-in-out infinite; }
 #loading { position: absolute; inset: 0; background: #05060f; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; transition: opacity .5s; }
 #loading.done { opacity: 0; pointer-events: none; }
 .spinner { width: 34px; height: 34px; border-radius: 50%; border: 4px solid rgba(255,255,255,.2); border-top-color: var(--hot); animation: spin 0.8s linear infinite; }
@@ -247,3 +247,33 @@ body.big-buttons .tbtn.big { width: 124px; height: 124px; }
 body.big-buttons .tbtn[data-btn='pass'] { width: 104px; height: 104px; right: 136px; }
 body.big-buttons .tbtn[data-btn='skill'] { width: 76px; height: 76px; right: 132px; bottom: 120px; }
 body.big-buttons #buttons { width: 270px; height: 210px; }
+
+/* full screen buttons */
+.fs-btn .i-out { display: none; }
+.fs-btn.on .i-in { display: none; }
+.fs-btn.on .i-out { display: inline; }
+.fs-btn svg { display: inline; vertical-align: middle; }
+.menu-fs { position: absolute; top: calc(12px + var(--safe-t)); right: calc(12px + var(--safe-r)); z-index: 2; }
+
+/* portrait phones: the camera looks up the pitch; keep the HUD out of the way */
+body.portrait.touch #minimap { display: none; }
+body.portrait.touch #weather-tag { display: none; }
+body.portrait.touch #stick-zone { width: 52%; top: 40%; }
+body.portrait.touch #buttons { transform: scale(.86); transform-origin: bottom right; }
+body.portrait.touch.lefty #buttons { transform: scale(.86) scaleX(-1); transform-origin: bottom left; }
+body.portrait.touch #hint { bottom: calc(200px + var(--safe-b)); font-size: 13px; }
+body.portrait.touch #power { bottom: calc(190px + var(--safe-b)); }
+body.portrait #coach { top: calc(58px + var(--safe-t)); }
+body.portrait #scorebug { font-size: 13px; }
+body.portrait .top-right .icon-btn { width: 38px; height: 38px; }
+
+/* narrow portrait phones: compact top bar and team pickers */
+body.portrait .top-right #btn-help, body.portrait .top-right #btn-mute { display: none; }
+@media (max-width: 480px) {
+  .pick-row { gap: 4px; }
+  .pick { gap: 2px; }
+  .pick .arrow { width: 26px; height: 48px; font-size: 22px; }
+  .crest { width: 96px; padding: 6px 4px; }
+  .crest .tname { font-size: 13px; }
+  .vs { font-size: 16px; }
+}

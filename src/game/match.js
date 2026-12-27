@@ -563,6 +563,8 @@ export class Match {
       const side = this.restart.team.dir;
       return { x: input.stick.y * side, z: input.stick.x * side, m };
     }
+    // portrait view looks along +x: screen up is +x, screen right is +z
+    if (this.ctx.camera.portrait) return { x: input.stick.y, z: input.stick.x, m };
     const flip = this.ctx.camera.flip ? -1 : 1;
     return { x: input.stick.x * flip, z: -input.stick.y * flip, m };
   }

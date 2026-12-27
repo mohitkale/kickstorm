@@ -74,9 +74,11 @@ function resize() {
   const h = window.innerHeight;
   renderer.setSize(w, h, false);
   rig.resize(w / h);
-  $('#rotate').classList.toggle('hidden', !(touch && h > w && match && !match.opts.demo));
+  document.body.classList.toggle('portrait', h > w);
 }
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 resize();
 
 // ---------- settings ----------
@@ -187,6 +189,11 @@ for (const b of document.querySelectorAll('[data-close]')) b.addEventListener('c
 $('#btn-pause').addEventListener('click', () => setPaused(true));
 $('#btn-resume').addEventListener('click', () => setPaused(false));
 $('#btn-quit').addEventListener('click', toMenu);
+$('#btn-pause-controls').addEventListener('click', () => {
+  $('#pausemenu').classList.add('hidden');
+  showControls(false);
+});
+$('#btn-pause-sound').addEventListener('click', () => $('#btn-mute').click());
 $('#btn-again').addEventListener('click', () => {
   if (cup && cup.stage === 'out') cup = new Cup(sel.home);
   startMatch();
@@ -205,6 +212,7 @@ $('#btn-mute').addEventListener('click', () => {
   sound.setMuted(muted);
   if (!muted) sound.setVolume(Number(settings.volume));
   $('#btn-mute').textContent = muted ? '🔇' : '🔊';
+  $('#btn-pause-sound').textContent = muted ? 'Sound: off' : 'Sound: on';
 });
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') {
@@ -250,15 +258,57 @@ function setPaused(p) {
   $('#pausemenu').classList.toggle('hidden', !p);
 }
 
+// Full screen: the Fullscreen API where the browser has it (Android, desktop, iPad).
+// iPhone Safari has none for a page, so there the game fills the visible area and
+// suggests Add to Home Screen once, which opens it without the browser bars.
+const fsEl = document.documentElement;
+const fsAvailable = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const standalone = window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || navigator.standalone;
+const isIOS = /iP(hone|od|ad)/.test(navigator.platform) || (navigator.userAgent.includes('Mac') && 'ontouchend' in document);
 function goFullscreen() {
-  const el = document.documentElement;
-  if (!touch || document.fullscreenElement) return;
-  const req = el.requestFullscreen || el.webkitRequestFullscreen;
-  if (req) {
-    Promise.resolve(req.call(el, { navigationUI: 'hide' }))
-      .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}))
-      .catch(() => {});
+  if (!fsAvailable || isFs() || params.has('manual')) return;
+  const req = fsEl.requestFullscreen || fsEl.webkitRequestFullscreen;
+  try {
+    const r = req.call(fsEl, { navigationUI: 'hide' });
+    if (r && r.catch) r.catch(() => {});
+  } catch (e) {
+    /* refused: keep playing in the page */
   }
+}
+function exitFullscreen() {
+  const ex = document.exitFullscreen || document.webkitExitFullscreen;
+  if (ex && isFs()) ex.call(document);
+}
+function syncFsButtons() {
+  const on = isFs();
+  for (const b of document.querySelectorAll('.fs-btn')) {
+    b.classList.toggle('hidden', !fsAvailable);
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen');
+    b.title = on ? 'Exit full screen' : 'Full screen';
+  }
+  setTimeout(resize, 120);
+}
+for (const b of document.querySelectorAll('.fs-btn')) b.addEventListener('click', () => (isFs() ? exitFullscreen() : goFullscreen()));
+document.addEventListener('fullscreenchange', syncFsButtons);
+document.addEventListener('webkitfullscreenchange', syncFsButtons);
+syncFsButtons();
+if (touch && isIOS && !fsAvailable && !standalone && !sessionStorage.getItem('kickstorm.a2hs')) {
+  sessionStorage.setItem('kickstorm.a2hs', '1');
+  setTimeout(() => hud.toast('For full screen: tap Share, then Add to Home Screen'), 1500);
+}
+
+// In portrait we suggest turning the phone for a few seconds, but you can play either way.
+let rotateShown = false;
+function suggestLandscape() {
+  if (rotateShown || !touch || window.innerHeight <= window.innerWidth) return;
+  rotateShown = true;
+  const el = $('#rotate');
+  el.classList.remove('hidden');
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3000);
+  setTimeout(() => el.classList.add('hidden'), 3500);
 }
 
 function startMatch() {
@@ -304,6 +354,7 @@ function startMatch() {
   for (const s of ['#menu', '#fulltime', '#pausemenu', '#cup']) $(s).classList.add('hidden');
   paused = false;
   rig.setMode('intro');
+  suggestLandscape();
   stadium.cheer(0, 0.6);
   stadium.cheer(1, 0.6);
   sound.crowdSwell(1, 4);
@@ -380,6 +431,7 @@ function startTraining() {
   match.toState('play');
   rig.setMode('play');
   training = new Training(match, coach);
+  suggestLandscape();
   resize();
 }
 $('#btn-train').addEventListener('click', startTraining);

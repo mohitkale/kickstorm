@@ -30,7 +30,7 @@ export class CameraRig {
   resize(aspect) {
     const hfov = (58 * Math.PI) / 180;
     let v = 2 * Math.atan(Math.tan(hfov / 2) / aspect);
-    v = clamp(v, (30 * Math.PI) / 180, (70 * Math.PI) / 180);
+    v = clamp(v, (30 * Math.PI) / 180, ((aspect < 1 ? 78 : 70) * Math.PI) / 180);
     this.cam.fov = (v * 180) / Math.PI;
     this.portrait = aspect < 1;
     this.cam.aspect = aspect;
@@ -57,6 +57,15 @@ export class CameraRig {
       }
       case 'play':
       default: {
+        if (this.portrait) {
+          // portrait: look up the pitch from behind, so you attack up the screen
+          const ax = clamp(bx + 7, -PITCH.halfL + 4, PITCH.halfL - 2);
+          const az = clamp(bz * 0.85, -PITCH.halfW + 6, PITCH.halfW - 6);
+          tl = new THREE.Vector3(ax, 0.5, az);
+          tp = new THREE.Vector3(ax - 19, 17, az);
+          lam = 3.2;
+          break;
+        }
         const nearGoal = clamp((Math.abs(bx) - PITCH.halfL * 0.55) / (PITCH.halfL * 0.45), 0, 1);
         const z = this.portrait ? 1.35 : 1;
         const lx = clamp(bx * 0.93, -PITCH.halfL + 6, PITCH.halfL - 6);
