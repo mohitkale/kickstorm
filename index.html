@@ -19,8 +19,8 @@
     <link rel="canonical" href="https://mohitkale.github.io/kickstorm/" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <script type="module" crossorigin src="./assets/index-C4wDBPZm.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-7XSXecxW.css">
+    <script type="module" crossorigin src="./assets/index-DrO8_wnc.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CcoWgirS.css">
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -35,6 +35,7 @@
           <span id="clock">00:00</span>
         </div>
         <div class="top-right">
+<button class="icon-btn fs-btn" aria-label="Full screen"><svg class="i-in" viewBox="0 0 24 24" width="18" height="18"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><svg class="i-out" viewBox="0 0 24 24" width="18" height="18"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
           <button id="btn-help" class="icon-btn" aria-label="Show controls">?</button>
           <button id="btn-mute" class="icon-btn" aria-label="Mute sound">🔊</button>
           <button id="btn-pause" class="icon-btn" aria-label="Pause">❚❚</button>
@@ -70,6 +71,7 @@
 
       <!-- main menu -->
       <div id="menu" class="screen">
+        <div class="menu-fs"><button class="icon-btn fs-btn" aria-label="Full screen"><svg class="i-in" viewBox="0 0 24 24" width="18" height="18"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><svg class="i-out" viewBox="0 0 24 24" width="18" height="18"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
         <div class="menu-card">
           <h1 class="logo">KICK<span>STORM</span></h1>
           <p class="tagline">Arcade football. Big goals. Loud crowd.</p>
@@ -228,6 +230,8 @@
         <div class="menu-card narrow">
           <h2>Paused</h2>
           <button id="btn-resume" class="cta">Resume</button>
+          <button id="btn-pause-controls" class="secondary">Controls</button>
+          <button id="btn-pause-sound" class="secondary">Sound: on</button>
           <button id="btn-quit" class="secondary">Quit to menu</button>
         </div>
       </div>
@@ -244,7 +248,7 @@
         </div>
       </div>
 
-      <div id="rotate" class="hidden"><div>↻</div><p>Turn your phone sideways for the best view</p></div>
+      <div id="rotate" class="hidden"><span>↻</span> Turn your phone sideways for a wider view</div>
       <div id="loading"><div class="logo">KICK<span>STORM</span></div><div class="spinner"></div></div>
     </div>
 
