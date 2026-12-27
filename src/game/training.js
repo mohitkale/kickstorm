@@ -9,31 +9,31 @@ const TEXT = {
   keys: {
     move: ['Move', 'Run around with [W] [A] [S] [D] or the arrow keys'],
     sprint: ['Sprint', 'Hold [Shift] while you run'],
-    pass: ['Pass', 'Face your team-mate and tap [J] to pass'],
+    pass: ['Pass', 'Face the team-mate with the yellow arrow and tap [J]'],
     shoot: ['Shoot', 'Hold [K] to power up, let go to shoot. Steer with the arrows'],
     skill: ['Skill move', 'Run at the defender and tap [L] to spin past'],
     tackle: ['Tackle', 'Get close to the player with the ball and tap [K]'],
-    switch: ['Switch player', 'Tap [Q] to take over the team-mate with the ring, nearest the ball'],
+    switch: ['Switch player', 'Tap [Q] to take over the team-mate with the yellow arrow'],
     goal: ['Score a goal', 'Beat the defender and the keeper. Everything you learnt counts'],
   },
   pad: {
     move: ['Move', 'Push the left stick to run'],
     sprint: ['Sprint', 'Hold [RB] while you run'],
-    pass: ['Pass', 'Face your team-mate and tap [A] to pass'],
+    pass: ['Pass', 'Face the team-mate with the yellow arrow and tap [A]'],
     shoot: ['Shoot', 'Hold [B] to power up, let go to shoot'],
     skill: ['Skill move', 'Run at the defender and tap [X] to spin past'],
     tackle: ['Tackle', 'Get close to the player with the ball and tap [B]'],
-    switch: ['Switch player', 'Tap [LB] to take over the team-mate with the ring, nearest the ball'],
+    switch: ['Switch player', 'Tap [LB] to take over the team-mate with the yellow arrow'],
     goal: ['Score a goal', 'Beat the defender and the keeper'],
   },
   touch: {
     move: ['Move', 'Put your left thumb anywhere on the left half and slide it'],
     sprint: ['Sprint', 'Push your thumb all the way to the edge of the ring'],
-    pass: ['Pass', 'Face your team-mate and tap PASS'],
+    pass: ['Pass', 'Face the team-mate with the yellow arrow and tap PASS'],
     shoot: ['Shoot', 'Hold SHOOT to power up, let go to shoot'],
     skill: ['Skill move', 'Run at the defender and tap SKILL to spin past'],
     tackle: ['Tackle', 'Get close to the player with the ball and tap TACKLE'],
-    switch: ['Switch player', 'Tap SWITCH to take over the team-mate with the ring, nearest the ball'],
+    switch: ['Switch player', 'Tap SWITCH to take over the team-mate with the yellow arrow'],
     goal: ['Score a goal', 'Beat the defender and the keeper'],
   },
 };
@@ -74,6 +74,7 @@ export class Training {
     this._setups = (this._setups || 0) + 1;
     this.t = 0;
     this.doneT = -1;
+    this.counting = false;
     this.acc = 0;
     this.lastPos = null;
     this.focus = null;
@@ -81,6 +82,7 @@ export class Training {
     m.pendingShot = null;
     if (m.state !== 'play') m.toState('play');
     us.frozen = them.frozen = d !== 'goal';
+    for (const t of [us, them]) for (const p of t.players) p.benched = false;
     us.noAutoSwitch = false;
     // park everyone by the touchline, then bring in who the drill needs
     const park = (p, x, z) => {
@@ -148,17 +150,22 @@ export class Training {
       us.ctl.switchCooldown = 0;
       us.noAutoSwitch = true; // you do the switching in this drill
     } else if (d === 'goal') {
+      // two team-mates, one defender and the keeper: exactly what the card says
       park(a, 8, 0);
       park(b2, 10, -9);
       park(c, 10, 9);
       park(x, 24, 0);
-      park(y, 18, -12);
       x.heading = -Math.PI / 2;
       give(a);
       us.ctl.switchCooldown = 0;
+      const keep = new Set([a, b2, c, x, us.keeper, them.keeper]);
+      us.players.forEach((p, i) => !keep.has(p) && (park(p, -30 + i * 3, PITCH.halfW + 2), (p.benched = true)));
+      them.players.forEach((p, i) => !keep.has(p) && (park(p, -18 + i * 3, PITCH.halfW + 2), (p.benched = true)));
     }
+    if (d === 'shoot') this.focus = { pos: { x: PITCH.halfL, z: 0 } }; // keep the goal in shot
     const [title, text] = this.text();
-    if (this.ui.cut) this.ui.cut();
+    if (this.ui.cut) this.ui.cut(this._again ? 'AGAIN' : title.toUpperCase());
+    this._again = false;
     this.ui.show(this.step + 1, DRILLS.length, title, text);
   }
 
@@ -185,23 +192,31 @@ export class Training {
     if (this.finished || this.doneT >= 0) return;
     const d = this.drill;
     const ours = (pl) => pl && pl.team && pl.team.index === 0;
-    if (d === 'shoot' && e.type === 'shot' && e.team === 0) this.complete(e.power < 0.45 ? 'Good. Hold it longer next time for more power' : null, 1.8);
+    if (d === 'shoot' && e.type === 'shot' && e.team === 0) this.complete(e.power < 0.45 ? 'Good. Hold it longer next time for more power' : null, 2.6);
     if (d === 'skill' && e.type === 'skill' && ours(e.player)) this.complete(null, 1.2);
     if (d === 'tackle' && e.type === 'tackle' && ours(e.player)) this.complete(null, 1);
     if (d === 'switch' && e.type === 'switch' && e.team === 0 && e.manual) this.complete(null, 0.8);
     if (d === 'goal' && e.type === 'goal') {
-      if (e.team === 0) this.complete('GOAL! You are ready to play', 3.2);
+      if (e.team === 0) this.complete('GOAL! You are ready to play', 3.6);
       else this.retry('They scored. Have another go');
     }
   }
 
+  // A drill is finished: say so, let the moment play out, then count down to the next one.
   complete(msg, wait) {
-    this.doneT = this.t + wait;
-    this.ui.praise(msg || PRAISE[this.step % PRAISE.length]);
+    this.doneT = this.t + Math.max(1.4, wait);
+    this.counting = false;
+    this.ui.praise(msg || PRAISE[this.step % PRAISE.length], true);
+  }
+
+  // called by the Next button
+  advance() {
+    if (this.doneT >= 0) this.next();
   }
 
   retry(msg, why) {
     this._why = why;
+    this._again = true;
     this.ui.praise(msg);
     this.doneT = -1;
     this.retryT = this.t + 1.4;
@@ -220,7 +235,17 @@ export class Training {
       return;
     }
     if (this.doneT >= 0) {
-      if (this.t >= this.doneT) this.next();
+      if (this.t >= this.doneT) {
+        const last = this.step + 1 >= DRILLS.length;
+        if (last) return this.next();
+        if (!this.counting) {
+          this.counting = true;
+          this.countEnd = this.t + 3;
+        }
+        const n = Math.ceil(this.countEnd - this.t);
+        this.ui.countdown(TEXT[this.ui.device()][DRILLS[this.step + 1]][0], n);
+        if (this.t >= this.countEnd) this.next();
+      }
       return;
     }
     m.cameraFocus = this.doneT < 0 ? this.focus : null;

@@ -279,13 +279,13 @@ export class PlayerModel {
       rl.hip.rotation.z = 0.3 * up;
       ll.knee.rotation.x = 0.6 * up;
     } else if (s.state === 'keeperReady') {
-      H.position.y -= 0.1;
-      sp.rotation.x = 0.3;
+      H.position.y -= 0.16;
+      sp.rotation.x = 0.36;
       for (const l of this.legs) {
-        l.hip.rotation.x = -0.45;
+        l.hip.rotation.x = -0.6;
         l.hip.rotation.z = l.side * 0.18;
-        l.knee.rotation.x = 0.75;
-        l.ankle.rotation.x = -0.3;
+        l.knee.rotation.x = 1.0;
+        l.ankle.rotation.x = -0.4;
       }
       for (const a of this.arms) {
         a.sh.rotation.x = -0.7;
@@ -293,6 +293,16 @@ export class PlayerModel {
         a.elbow.rotation.x = -0.6;
       }
       H.position.y += Math.sin(ph * 2) * 0.02;
+      // shuffling across the goal: small side steps, feet never cross
+      if ((s.speed || 0) > 0.5) {
+        const lead = Math.sign(s.lat || 1);
+        const sh = Math.sin(ph * 2);
+        for (const l of this.legs) {
+          const open = Math.max(0, l.side === lead ? sh : -sh);
+          l.hip.rotation.z = l.side * (0.18 + open * 0.2);
+          l.knee.rotation.x = 1.0 + open * 0.25;
+        }
+      }
     } else if (s.state === 'catch') {
       sp.rotation.x = 0.45;
       H.position.y -= 0.12;
@@ -405,6 +415,26 @@ export class PlayerModel {
     // legs swing slightly inward under the body when running
     ll.hip.rotation.z = -0.035 * w;
     rl.hip.rotation.z = 0.035 * w;
+    // moving sideways: shuffle steps (legs open and close) instead of running forwards
+    const f = s.fwd ?? 1;
+    const side = smooth(clamp((0.75 - Math.abs(f)) / 0.45, 0, 1));
+    if (side > 0) {
+      const lead = Math.sign(s.lat || 1);
+      const sh = Math.sin(ph * 2);
+      for (const l of this.legs) {
+        l.hip.rotation.x *= 1 - side * 0.85;
+        l.knee.rotation.x = lerp(l.knee.rotation.x, 0.32 + Math.max(0, l.side === lead ? sh : -sh) * 0.35, side);
+        l.ankle.rotation.x *= 1 - side;
+        l.hip.rotation.z += side * l.side * (0.08 + Math.max(0, l.side === lead ? sh : -sh) * 0.22);
+      }
+    }
+    // moving backwards: shorter steps (the phase already runs in reverse)
+    if (f < -0.25) {
+      for (const l of this.legs) {
+        l.hip.rotation.x *= 0.62;
+        l.knee.rotation.x *= 0.75;
+      }
+    }
 
     // pelvis: low at mid-stance, high in flight; turns with the swinging leg; drops on the swing side
     const bobAmp = lerp(0.018, lerp(0.032, 0.045, r), w);
@@ -414,7 +444,7 @@ export class PlayerModel {
     H.rotation.z = Math.sin((u - 0.1) * Math.PI * 4) * 0.035;
     H.position.x = Math.sin((u + 0.25) * Math.PI * 2) * lerp(0.025, 0.012, w);
     // trunk leans forward with speed and acceleration, counter-rotates against the pelvis
-    sp.rotation.x = lerp(0.03, 0.16 + r * 0.2, w) + (s.lean || 0) + (carrying ? 0.06 : 0);
+    sp.rotation.x = lerp(0.03, 0.16 + r * 0.2, w) * (f < -0.25 ? 0.2 : 1) + (s.lean || 0) + (carrying ? 0.06 : 0);
     sp.rotation.y = -swingL * lerp(0.1, 0.2 + r * 0.06, w);
     sp.rotation.z = -H.rotation.z * 0.6;
     // head stays level and looks where it is going (down at the ball when dribbling)
@@ -439,6 +469,9 @@ export class PlayerModel {
   _celebrate(s) {
     const t = s.t;
     const v = s.variant || 0;
+    // running while celebrating: real running legs, celebration arms on top
+    const moving = (s.speed || 0) > 0.8 && v !== 0;
+    if (moving) PlayerModel.prototype._locomotion.call(this, { ...s, carrying: false }, clamp(s.speed / 8.2, 0, 1), s.phase);
     const sp = this.spine;
     const [la, ra] = this.arms;
     const [ll, rl] = this.legs;
@@ -461,11 +494,11 @@ export class PlayerModel {
     } else if (v === 1) {
       // jumping fist pump
       const j = Math.abs(Math.sin(t * 6));
-      this.body.position.y = j * 0.45;
+      this.body.position.y = moving ? 0 : j * 0.45; // jump on the spot, but keep the feet down when running
       ra.sh.rotation.x = -2.9;
       ra.elbow.rotation.x = -0.4 - j * 0.6;
       la.sh.rotation.z = -0.5;
-      for (const l of this.legs) l.knee.rotation.x = 0.8 * j;
+      if (!moving) for (const l of this.legs) l.knee.rotation.x = 0.8 * j;
       sp.rotation.x = -0.15;
     } else if (v === 2) {
       // airplane run: arms out, body banking
@@ -476,10 +509,7 @@ export class PlayerModel {
         a.sh.rotation.z = a.side * 1.5;
         a.elbow.rotation.x = 0;
       }
-      ll.hip.rotation.x = -Math.sin(ph) * 0.9;
-      rl.hip.rotation.x = Math.sin(ph) * 0.9;
-      ll.knee.rotation.x = Math.max(0, Math.sin(ph - 1.4)) * 1.4;
-      rl.knee.rotation.x = Math.max(0, Math.sin(ph + Math.PI - 1.4)) * 1.4;
+      if (!moving) for (const l of this.legs) l.knee.rotation.x = 0.15;
       sp.rotation.x = 0.2;
     } else {
       // both arms up, cupping ear to the crowd
@@ -492,7 +522,7 @@ export class PlayerModel {
       ra.elbow.rotation.x = -2.0;
       this.head.rotation.z = 0.3;
       sp.rotation.x = -0.2;
-      for (const l of this.legs) l.knee.rotation.x = 0.3 * j;
+      if (!moving) for (const l of this.legs) l.knee.rotation.x = 0.3 * j;
     }
   }
 }

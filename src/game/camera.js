@@ -38,7 +38,12 @@ export class CameraRig {
     // anything else that should be in shot, like the team-mate a training drill asks you to pass to
     if (extra) pts.push(new THREE.Vector3(extra.pos.x, 1, extra.pos.z));
     const mx = 0.84;
-    const my = 0.8;
+    const safe = this.safe || { top: 0.8, bottom: -0.8 };
+    // the band between the top HUD and the bottom controls; if it is very thin, use the middle
+    const yTop = Math.max(safe.top, safe.bottom + 0.5);
+    const yBot = Math.min(safe.bottom, yTop - 0.5);
+    const yMid = (yTop + yBot) / 2;
+    const yHalf = (yTop - yBot) / 2;
     const look = tl.clone();
     const tryFit = (z) => {
       look.copy(tl);
@@ -50,7 +55,7 @@ export class CameraRig {
         let wv = 0;
         for (const q of pts) {
           v.copy(q).project(sc);
-          const over = Math.max(Math.abs(v.x) / mx, Math.abs(v.y) / my, v.z > 1 ? 9 : 0);
+          const over = Math.max(Math.abs(v.x) / mx, Math.abs(v.y - yMid) / yHalf, v.z > 1 ? 9 : 0);
           if (over > 1 && over > wv) {
             wv = over;
             worst = q;
@@ -69,11 +74,14 @@ export class CameraRig {
         return;
       }
     }
-    // cannot fit both: frame the ball only
+    // cannot fit both: frame the ball only, and if even that fails, centre on it
     pts.length = 1;
-    if (tryFit(1)) {
+    if (tryFit(1.15)) {
       tl.copy(look);
-      tp.copy(look).add(off);
+      tp.copy(look).addScaledVector(off, 1.15);
+    } else {
+      tl.set(ballPos.x, tl.y, ballPos.z);
+      tp.copy(tl).add(off);
     }
   }
 
@@ -117,11 +125,11 @@ export class CameraRig {
       default: {
         if (this.portrait) {
           // portrait: look up the pitch from behind, so you attack up the screen
-          const ax = clamp(bx + 7, -PITCH.halfL + 4, PITCH.halfL - 2);
-          const az = clamp(bz * 0.85, -PITCH.halfW + 6, PITCH.halfW - 6);
+          const ax = clamp(bx + 5, -PITCH.halfL + 4, PITCH.halfL - 2);
+          const az = clamp(bz * 0.9, -PITCH.halfW + 5, PITCH.halfW - 5);
           tl = new THREE.Vector3(ax, 0.5, az);
-          tp = new THREE.Vector3(ax - 19, 17, az);
-          lam = 3.2;
+          tp = new THREE.Vector3(ax - 14, 12.5, az);
+          lam = 4.5 + Math.min(5, ball.vel.length() / 5);
           break;
         }
         const nearGoal = clamp((Math.abs(bx) - PITCH.halfL * 0.55) / (PITCH.halfL * 0.45), 0, 1);

@@ -58,7 +58,7 @@ button { font-family: inherit; cursor: pointer; }
 /* ---------- touch controls ---------- */
 #touch { position: absolute; inset: 0; }
 #stick-zone { position: absolute; left: 0; top: 70px; bottom: 0; width: 48%; }
-#stick-base { position: absolute; left: 0; top: 0; width: 140px; height: 140px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: radial-gradient(circle, rgba(255,255,255,.12), rgba(255,255,255,.03)); opacity: .0; pointer-events: none !important; transform: translate(60px, calc(100vh - 230px)); transition: opacity .15s; }
+#stick-base { position: absolute; left: 0; top: 0; width: 140px; height: 140px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: radial-gradient(circle, rgba(255,255,255,.12), rgba(255,255,255,.03)); opacity: .5; pointer-events: none !important; transform: translate(60px, calc(100vh - 230px)); transition: opacity .15s; }
 #stick-base.active { opacity: 1; }
 #touch.show-stick #stick-base { opacity: .45; }
 #stick-knob { position: absolute; left: 40px; top: 40px; width: 60px; height: 60px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 4px 14px rgba(0,0,0,.4); }
@@ -261,7 +261,6 @@ body.portrait.touch #weather-tag { display: none; }
 body.portrait.touch #stick-zone { width: 52%; top: 40%; }
 body.portrait.touch #buttons { transform: scale(.86); transform-origin: bottom right; }
 body.portrait.touch.lefty #buttons { transform: scale(.86) scaleX(-1); transform-origin: bottom left; }
-body.portrait.touch #hint { bottom: calc(200px + var(--safe-b)); font-size: 13px; }
 body.portrait.touch #power { bottom: calc(190px + var(--safe-b)); }
 body.portrait #coach { top: calc(58px + var(--safe-t)); }
 body.portrait #scorebug { font-size: 13px; }
@@ -279,8 +278,13 @@ body.portrait .top-right #btn-help, body.portrait .top-right #btn-mute { display
 }
 
 /* a quick dip to black when a drill or restart cuts to a new scene */
-#fade { position: fixed; inset: 0; background: #05060f; opacity: 0; pointer-events: none; z-index: 1; }
-#fade.go { animation: dip .45s ease-out; }
+#fade { position: fixed; inset: 0; background: rgba(5, 6, 15, 0); pointer-events: none; z-index: 1; }
+#fade.go { background: transparent; }
+#fade::before { content: ''; position: absolute; inset: 0; background: #05060f; opacity: 0; }
+#fade.go::before { animation: dip .45s ease-out; }
+#fade b { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font-size: clamp(26px, 6vw, 46px); font-weight: 900; font-style: italic; color: #fff; letter-spacing: .04em; text-shadow: 0 4px 18px rgba(0,0,0,.6); opacity: 0; }
+#fade.go b { animation: cutlabel 1.1s ease-out; }
+@keyframes cutlabel { 0% { opacity: 0; transform: translateY(8px); } 20% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes dip { 0% { opacity: .95; } 100% { opacity: 0; } }
 
 /* points at your player when the camera has to stay on the ball */
@@ -290,3 +294,39 @@ body.portrait .top-right #btn-help, body.portrait .top-right #btn-mute { display
 /* in training the coach panel owns the top of the screen: toasts and the rotate tip go lower */
 body.training #toast { top: 44%; }
 body.training #rotate { top: auto; bottom: calc(230px + var(--safe-b)); }
+
+button, .tbtn, #touch, #game { touch-action: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.screen button { touch-action: manipulation; }
+
+#coach.success { border-color: rgba(125,255,138,.7); }
+#coach .c-next { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 6px; font-size: 13px; font-weight: 800; opacity: .9; }
+#coach .c-next button { pointer-events: auto; border: 0; border-radius: 999px; padding: 6px 14px; background: #ffd23f; color: #10121f; font-weight: 900; }
+
+#a2hs { background: rgba(5, 6, 15, .8); z-index: 8; }
+#a2hs .menu-card { background: #121528; margin: auto; text-align: left; }
+#a2hs h2 { text-align: center; margin: 0 0 8px; font-style: italic; }
+.a2hs-steps { margin: 6px 0 14px; padding-left: 22px; line-height: 1.6; font-size: 14px; }
+.share-ico { display: inline-block; border: 1.5px solid #fff; border-radius: 4px; padding: 0 4px; font-size: 11px; }
+
+/* a dark strip behind the top HUD so it reads over the bright ad boards */
+#hud::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(64px + var(--safe-t)); background: linear-gradient(rgba(5, 6, 15, .62), rgba(5, 6, 15, 0)); pointer-events: none; }
+/* phones: no minimap (it covered players); the hint sits under the score bar, not over the action */
+body.touch #minimap { display: none; }
+body.touch #hint { bottom: auto; top: calc(56px + var(--safe-t)); font-size: 13px; }
+/* laptops: minimap in the bottom-left corner, out of the middle of the pitch */
+body:not(.touch) #minimap { left: calc(12px + var(--safe-l)); transform: none; }
+/* compact drill card on short landscape phones */
+@media (max-height: 520px) {
+  #coach { top: calc(50px + var(--safe-t)); padding: 4px 12px 6px; width: min(620px, calc(100% - 200px)); }
+  #coach .c-step { display: inline; font-size: 10px; margin-right: 6px; }
+  #coach .c-title { display: inline; font-size: 15px; }
+  #coach .c-text { font-size: 12.5px; line-height: 1.35; }
+  #coach .c-praise { font-size: 14px; }
+  #coach .c-next { margin-top: 2px; font-size: 12px; }
+  #coach .c-next button { padding: 3px 12px; }
+  #coach .c-skip { top: 4px; }
+}
+/* in training the drill card is the guide, so the hint chip stays hidden (it sat over the card) */
+body.training #hint { display: none; }
+/* the end-of-training card fully covers the game and takes every tap */
+#train-done { background: rgba(5, 6, 15, .94); pointer-events: auto; z-index: 20; }

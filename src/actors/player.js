@@ -138,8 +138,14 @@ export class Player {
     const k = 1 - Math.exp(-dt * 6);
     this.lean += (clamp(accel * 0.025, -0.12, 0.16) - this.lean) * k;
     this.bank = (this.bank || 0) + (clamp((dh / dt) * sp * 0.035, -0.32, 0.32) - (this.bank || 0)) * k;
-    // stride frequency: about 1 stride a second walking, 1.65 at full sprint
-    this.phase += dt * (sp < 0.3 ? 3 : 5 + sp * 0.68);
+    // which way are we moving relative to where we face? (back-pedalling and side steps)
+    const fx = Math.sin(this.heading);
+    const fz = Math.cos(this.heading);
+    this.fwd = sp > 0.3 ? (this.vel.x * fx + this.vel.z * fz) / sp : 1;
+    this.lat = sp > 0.3 ? (this.vel.x * fz - this.vel.z * fx) / sp : 0;
+    // stride frequency: about 1 stride a second walking, 1.65 at full sprint;
+    // the cycle runs backwards when the player moves backwards, so feet never moonwalk
+    this.phase += dt * (sp < 0.3 ? 3 : 5 + sp * 0.68) * (this.fwd < -0.25 ? -1 : 1);
     this.speed = sp;
   }
 
@@ -158,6 +164,8 @@ export class Player {
       speed: this.speed,
       lean: this.lean,
       bank: this.bank || 0,
+      fwd: this.fwd ?? 1,
+      lat: this.lat || 0,
       carrying: !!this.carrying,
       side: this.kickSide,
       dive: this.dive,

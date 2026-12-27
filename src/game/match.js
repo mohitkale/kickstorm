@@ -411,6 +411,8 @@ export class Match {
         break;
       case 'goal':
         this.updateCelebration(dt);
+        // in training the drill decides what happens next (no replay, no kick-off)
+        if (this.opts.training) break;
         if (this.stateT > 3.6 || (this.stateT > 1.2 && input.anyPressed)) this.toState(this.replay.length > 30 ? 'replay' : 'post');
         break;
       case 'replay':
@@ -423,6 +425,7 @@ export class Match {
           break;
         }
         this.setupKickoff(this.lastConcede);
+        this.emit('kickoffSet');
         this.toState('kickoff');
         break;
       case 'fulltime':
@@ -763,7 +766,7 @@ export class Match {
     let best = null;
     let bd = 1e9;
     for (const p of team.players) {
-      if (outfieldOnly && p.isKeeper) continue;
+      if ((outfieldOnly && p.isKeeper) || p.benched) continue;
       const d = dist2(p.pos.x, p.pos.z, ball.pos.x, ball.pos.z) + (p.state === 'fallen' ? 6 : 0);
       if (d < bd) {
         bd = d;
@@ -778,6 +781,7 @@ export class Match {
     aiClock.t = this.time;
     for (const team of this.teams) {
       // training drills hold a team still (the keeper still keeps goal)
+      for (const p of team.players) if (p.benched) p.desired.set(0, 0, 0);
       if (team.frozen) {
         for (const p of team.players) if (!p.isKeeper && !(team.human && p === team.active) && !p.busy) p.desired.set(0, 0, 0);
         continue;
@@ -788,7 +792,7 @@ export class Match {
       let chaser = null;
       let chaserT = 1e9;
       for (const p of team.players) {
-        if (p.isKeeper) continue;
+        if (p.isKeeper || p.benched) continue;
         const ip = interceptPoint(p, ball);
         const t = ip.t + (p.state === 'fallen' ? 1 : 0);
         if (t < chaserT) {
@@ -815,6 +819,10 @@ export class Match {
       for (const p of team.players) {
         if (p.isKeeper) continue; // handled by keeperLogic
         if (team.human && p === team.active) continue;
+        if (p.benched) {
+          p.desired.set(0, 0, 0);
+          continue;
+        }
         if (p.busy) {
           if (p.state !== 'skill') p.desired.set(0, 0, 0);
           continue;

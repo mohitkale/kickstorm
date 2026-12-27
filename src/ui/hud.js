@@ -98,12 +98,24 @@ export class Hud {
     this.toastTO = setTimeout(() => el.classList.remove('show'), 1100);
   }
 
-  callout(text) {
+  // one callout at a time; a more important one (priority) replaces a lesser one, never the reverse
+  callout(text, priority = 1) {
+    const now = performance.now();
+    if (this._calloutUntil > now && priority < this._calloutPri) return;
+    this._calloutPri = priority;
+    this._calloutUntil = now + 1500;
     const el = this.calloutEl;
     el.textContent = text;
     el.classList.remove('show');
     void el.offsetWidth;
     el.classList.add('show');
+  }
+
+  clearCallouts() {
+    this._calloutUntil = 0;
+    this.calloutEl.classList.remove('show');
+    this.toastEl.classList.remove('show');
+    clearTimeout(this.toastTO);
   }
 
   hint(text) {

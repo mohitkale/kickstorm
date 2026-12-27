@@ -61,6 +61,7 @@ let match = null;
 let cup = null;
 let training = null;
 let lastEventTypes = [];
+let saveCalloutTO = 0;
 let paused = false;
 let muted = false;
 let simTime = 0;
@@ -78,6 +79,9 @@ function resize() {
   document.body.classList.toggle('portrait', h > w);
 }
 window.addEventListener('resize', resize);
+// no pinch or double-tap zoom anywhere in the game (iOS ignores the viewport tag for this)
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => e.touches && e.touches.length > 1 && e.preventDefault(), { passive: false });
 window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 resize();
@@ -281,23 +285,32 @@ function exitFullscreen() {
   const ex = document.exitFullscreen || document.webkitExitFullscreen;
   if (ex && isFs()) ex.call(document);
 }
+// iPhone (any browser) has no page full screen: the button explains Add to Home Screen instead
+const fsHelp = !fsAvailable && isIOS && !standalone;
 function syncFsButtons() {
   const on = isFs();
   for (const b of document.querySelectorAll('.fs-btn')) {
-    b.classList.toggle('hidden', !fsAvailable);
+    b.classList.toggle('hidden', !fsAvailable && !fsHelp);
     b.classList.toggle('on', on);
     b.setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen');
     b.title = on ? 'Exit full screen' : 'Full screen';
   }
   setTimeout(resize, 120);
 }
-for (const b of document.querySelectorAll('.fs-btn')) b.addEventListener('click', () => (isFs() ? exitFullscreen() : goFullscreen()));
+for (const b of document.querySelectorAll('.fs-btn'))
+  b.addEventListener('click', () => {
+    if (fsHelp) return $('#a2hs').classList.remove('hidden');
+    return isFs() ? exitFullscreen() : goFullscreen();
+  });
+// on phones that can, go full screen from the very first tap
+if (touch && fsAvailable) document.addEventListener('click', () => goFullscreen(), { once: true, capture: true });
 document.addEventListener('fullscreenchange', syncFsButtons);
 document.addEventListener('webkitfullscreenchange', syncFsButtons);
 syncFsButtons();
-if (touch && isIOS && !fsAvailable && !standalone && !sessionStorage.getItem('kickstorm.a2hs')) {
-  sessionStorage.setItem('kickstorm.a2hs', '1');
-  setTimeout(() => hud.toast('For full screen: tap Share, then Add to Home Screen'), 1500);
+if (fsHelp && !localStorage.getItem('kickstorm.a2hs')) {
+  // once, the first time: show how to get full screen on iPhone
+  localStorage.setItem('kickstorm.a2hs', '1');
+  setTimeout(() => $('#a2hs').classList.remove('hidden'), 1200);
 }
 
 // In portrait we suggest turning the phone for a few seconds, but you can play either way.
@@ -353,6 +366,7 @@ function startMatch() {
   hud.shootout(null);
   hud.weather(weather.label.toUpperCase());
   $('#touch').classList.toggle('hidden', !touch);
+  if (input.restStick) setTimeout(input.restStick, 0);
   for (const s of ['#menu', '#fulltime', '#pausemenu', '#cup']) $(s).classList.add('hidden');
   paused = false;
   rig.setMode('intro');
@@ -373,9 +387,12 @@ function startMatch() {
 // ---------- training ----------
 const coach = {
   el: $('#coach'),
-  cut() {
+  // a TV-style cut: the camera jumps, the screen dips for a moment and says what happened
+  cut(label = '') {
     rig.snap();
+    hud.clearCallouts();
     const f = $('#fade');
+    f.querySelector('b').textContent = label;
     f.classList.remove('go');
     void f.offsetWidth;
     f.classList.add('go');
@@ -392,14 +409,28 @@ const coach = {
     this.el.querySelector('.c-title').textContent = title;
     this.el.querySelector('.c-text').innerHTML = esc(text).replace(/\[([^\]]+)\]/g, '<span class="cap">$1</span>');
     this.el.querySelector('.c-praise').textContent = '';
+    this.el.querySelector('.c-next').classList.add('hidden');
+    this.el.querySelector('.c-praise').classList.remove('hidden');
+    this.el.classList.remove('success');
     this.el.classList.remove('hidden');
   },
-  praise(text) {
-    this.el.querySelector('.c-praise').textContent = text;
+  praise(text, success) {
+    this.el.classList.toggle('success', !!success);
+    if (success) {
+      stadium.cheer(0, 0.8);
+      if (training && training.match.teams[0].active) fx.confetti(training.match.teams[0].active.pos.x, training.match.teams[0].active.pos.z, ['#7dff8a', '#ffffff', '#ffd23f'], 50);
+    }
+    this.el.querySelector('.c-praise').textContent = (success ? '✓ ' : '') + text;
     this.el.classList.remove('pulse');
     void this.el.offsetWidth;
     this.el.classList.add('pulse');
     sound.crowdSwell(0.5, 1.2);
+  },
+  countdown(nextTitle, n) {
+    const row = this.el.querySelector('.c-next');
+    row.classList.remove('hidden');
+    this.el.querySelector('.c-praise').classList.add('hidden');
+    row.querySelector('span').textContent = `✓ Next: ${nextTitle} in ${n}`;
   },
   done() {
     localStorage.setItem('kickstorm.trained', '1');
@@ -407,6 +438,7 @@ const coach = {
     localStorage.setItem('kickstorm.learnt', '1');
     learnt = true;
     this.el.classList.add('hidden');
+    $('#touch').classList.add('hidden');
     $('#train-done').classList.remove('hidden');
     paused = true;
   },
@@ -434,8 +466,9 @@ function startTraining() {
   hud.goalBanner(null);
   hud.replay(false);
   hud.shootout(null);
-  hud.weather('TRAINING');
-  $('#touch').classList.toggle('hidden', !touch);
+  hud.weather('');
+  $("#touch").classList.toggle("hidden", !touch);
+  if (input.restStick) setTimeout(input.restStick, 0);
   paused = false;
   match.toState('play');
   rig.setMode('play');
@@ -451,6 +484,7 @@ $('#btn-offer-skip').addEventListener('click', () => {
   $('#train-offer').classList.add('hidden');
 });
 $('#btn-coach-skip').addEventListener('click', () => training && training.skip());
+$('#btn-coach-next').addEventListener('click', () => training && training.advance());
 $('#btn-done-play').addEventListener('click', () => {
   training = null;
   sel.mode = 'quick';
@@ -540,11 +574,13 @@ function handleEvents() {
         sound.whistle(e.kind);
         break;
       case 'goal': {
+        clearTimeout(saveCalloutTO);
+        hud.clearCallouts();
         const team = match.teams[e.team];
         const t = team.info;
         hud.setScore(match.score[0], match.score[1], e.team);
         const big = e.from > 22 ? 'long' : e.header ? 'header' : 'normal';
-        hud.goalBanner(e.ownGoal ? 'OWN GOAL!' : 'GOAL!', `${e.ownGoal ? '' : pick(lines[big]) + '   '}${e.scorer ? '#' + e.scorer.number + ' ' : ''}${t.name.toUpperCase()}`);
+        if (!training) hud.goalBanner(e.ownGoal ? 'OWN GOAL!' : 'GOAL!', `${e.ownGoal ? '' : pick(lines[big]) + '   '}${e.scorer ? '#' + e.scorer.number + ' ' : ''}${t.name.toUpperCase()}`);
         sound.goalRoar();
         sound.whistle('short');
         stadium.cheer(e.team, 1);
@@ -559,7 +595,11 @@ function handleEvents() {
       case 'save':
         stadium.cheer(e.team, 0.7);
         sound.crowdSwell(0.9, 2.2);
-        if (match.state !== 'shootout') hud.callout(pick(lines.save));
+        if (match.state !== 'shootout') {
+          clearTimeout(saveCalloutTO);
+          const line = pick(lines.save);
+          saveCalloutTO = setTimeout(() => match && match.state === 'play' && hud.callout(line), 650);
+        }
         shake(0.25);
         break;
       case 'miss':
@@ -585,19 +625,21 @@ function handleEvents() {
       case 'foul':
         sound.crowdSwell(0.8, 2);
         stadium.cheer(e.team, 0.5);
-        hud.callout(e.penalty ? 'PENALTY!' : 'FREE KICK');
-        if (e.card) setTimeout(() => hud.toast(e.card === 'second' ? 'SECOND YELLOW!' : `YELLOW CARD  #${e.player.number}`), 700);
+        hud.callout(e.penalty ? 'PENALTY!' : 'FOUL!', 2);
+        if (e.card) setTimeout(() => hud.toast(e.card === 'second' ? `SECOND YELLOW  ${e.player.team.info.short} #${e.player.number}` : `YELLOW CARD  ${e.player.team.info.short} #${e.player.number}`), 700);
         break;
       case 'slide':
         sound.whoosh(0.5);
         break;
       case 'restart':
         // a throw-in, corner, goal kick or free kick: cut to it like a TV director would
-        if (!match.opts.demo) coach.cut();
+        if (!match.opts.demo && !training) coach.cut({ throw: 'THROW-IN', corner: 'CORNER', goalkick: 'GOAL KICK', freekick: 'FREE KICK', kickoff: 'KICK-OFF' }[e.kind] || '');
+        break;
+      case 'kickoffSet':
+        if (!match.opts.demo && !training) coach.cut('KICK-OFF');
         break;
       case 'out':
         sound.whistle('short');
-        if (e.kind === 'corner') hud.toast('CORNER');
         break;
       case 'dive':
         sound.whoosh(0.7);
@@ -607,7 +649,7 @@ function handleEvents() {
         break;
       case 'penaltySet':
         rig.setMode('penalty');
-        coach.cut();
+        coach.cut(match.state === 'shootout' ? '' : 'PENALTY');
         if (isHuman(e.team)) hud.hint(touch ? 'Aim with the stick, hold SHOOT for power' : 'Aim with the stick, hold K for power');
         else if (isHuman(1 - e.team)) hud.hint(touch ? 'Point the stick left or right, then tap DIVE' : 'Point left or right, then press any button to dive');
         break;
@@ -635,6 +677,7 @@ function handleEvents() {
         break;
       }
       case 'replayStart':
+        coach.cut('REPLAY');
         hud.goalBanner(null);
         hud.replay(true);
         rig.setMode('replay');
@@ -823,8 +866,8 @@ function updateHud(dt) {
   const hasBall = ball.owner && ball.owner.team === user;
   const r = match.restart;
   const facingPen = r && r.type === 'penalty' && r.team !== user;
-  hud.setMode(facingPen ? 'keeper' : hasBall || (r && r.team === user) ? 'attack' : 'defend');
-  hud.power(match.userCharge || 0);
+  if (match.state === 'play' || match.state === 'shootout') hud.setMode(facingPen ? 'keeper' : hasBall || (r && r.team === user) ? 'attack' : 'defend');
+  hud.power(match.state === 'play' || match.state === 'shootout' ? match.userCharge || 0 : 0);
   hud.setClock(training ? 'TRAINING' : match.state === 'shootout' ? 'PENALTIES' : match.clockText());
   hud.stamina(user.active && !user.active.isKeeper && match.state !== 'shootout' ? user.active.stamina : null);
   if (match.state === 'play' && r && r.team === user && r.taker === user.active && r.type !== 'penalty') {
@@ -832,12 +875,13 @@ function updateHud(dt) {
     const run = r.type === 'kickoff' ? ' or just run' : '';
     hud.hint(r.type === 'freekick' ? (touch ? `Free kick: tap PASS to ${what}` : `Free kick: J to ${what.replace('SHOOT', 'K')}`) : touch ? `Tap PASS to ${what}${run}` : `Press J to ${what}${run}`);
   } else if (!(r && r.type === 'penalty') && match.state !== 'shootout') hud.hint(match.state === 'play' && !r ? coachHint(user, hasBall) : null);
-  const showMarker = match.state === 'play' || match.state === 'kickoff' || match.state === 'shootout';
+  const showMarker = match.state === 'play' || match.state === 'kickoff' || match.state === 'shootout' || match.state === 'stoppage';
   fx.setMarker(user.active, '#ffffff', showMarker);
   const p2 = match.humans.length === 2 ? match.teams[1] : null;
-  fx.setMarker2(p2 && p2.active, '#ff4d8d', showMarker && !!p2);
+  if (training && training.focus && training.doneT < 0 && training.focus.team) fx.setMarker2(training.focus, '#ffd23f', true);
+  else fx.setMarker2(p2 && p2.active, '#ff4d8d', showMarker && !!p2);
   fx.setAim(match.userChargeKind === 'shoot' && ball.owner === user.active ? user.active : null, user.active.dir.x, user.active.dir.z, match.userCharge || 0);
-  fx.setTarget(training && training.focus && training.doneT < 0 ? training.focus : match.state === 'play' && user.receiver && !ball.owner ? user.receiver : null);
+  fx.setTarget(training && training.focus && training.focus.team && training.doneT < 0 ? training.focus : match.state === 'play' && user.receiver && !ball.owner ? user.receiver : null);
   const so = match.state === 'shootout';
   $('#minimap').style.visibility = so ? 'hidden' : '';
   if (!so) hud.minimap(match);
@@ -885,11 +929,22 @@ function coachHint(user, hasBall) {
     localStorage.setItem('kickstorm.learnt', '1');
   }
   if (learnt && match.time > 25) return null;
-  if (touch) return hasBall ? 'Tap PASS  ·  hold SHOOT, let go to shoot  ·  SKILL to dodge' : 'SHOOT to tackle  ·  SKILL to slide  ·  PASS to switch player';
+  if (touch) return hasBall ? 'Tap PASS  ·  hold SHOOT, let go to shoot  ·  SKILL to dodge' : 'TACKLE near the ball  ·  SLIDE to slide in  ·  SWITCH to change player';
   return hasBall ? '[J] pass   [K] hold to shoot   [L] skill   [Shift] sprint' : '[K] tackle   [L] slide   [Q] switch player   [Shift] sprint';
 }
 
+// The camera keeps the action inside the part of the screen that no HUD covers.
+function updateSafeArea() {
+  const H = window.innerHeight;
+  let top = 64;
+  const c = $('#coach');
+  if (training && !c.classList.contains('hidden')) top = Math.max(top, c.getBoundingClientRect().bottom + 8);
+  const bottom = touch ? Math.max(150, H * 0.34) : 110;
+  rig.safe = { top: 1 - (2 * top) / H, bottom: -1 + (2 * bottom) / H };
+}
+
 function renderFrame(dt) {
+  updateSafeArea();
   if (match) {
     for (const t of match.teams) for (const p of t.players) p.render();
   }

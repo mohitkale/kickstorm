@@ -115,6 +115,24 @@ export class Input {
       base.style.transform = `translate(${x - 70}px, ${y - 70}px)`;
       base.classList.add('active');
     };
+    // the stick rests in the bottom-left corner, always visible, and jumps to your thumb on touch
+    const rest = () => {
+      const r = zone.getBoundingClientRect();
+      const sl = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-l')) || 0;
+      const sb = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-b')) || 0;
+      base.style.transform = `translate(${Math.max(20, r.left + 30 + sl)}px, ${window.innerHeight - 170 - sb}px)`;
+    };
+    this.restStick = rest;
+    window.addEventListener('resize', () => !ts.active && rest());
+    setTimeout(rest, 0);
+    // stop the browser zooming or scrolling when thumbs land on the game
+    const block = (e) => e.preventDefault();
+    for (const el of [this.root.querySelector('#touch'), this.root.querySelector('#game')]) {
+      if (!el) continue;
+      el.addEventListener('touchstart', block, { passive: false });
+      el.addEventListener('touchmove', block, { passive: false });
+      el.addEventListener('touchend', block, { passive: false });
+    }
     zone.addEventListener('pointerdown', (e) => {
       if (ts.active) return;
       ts.active = true;
@@ -165,6 +183,7 @@ export class Input {
       this.players[0].set('sprint', 'te', false);
       base.classList.remove('active', 'sprint');
       knob.style.transform = 'translate(0px,0px)';
+      rest();
     };
     zone.addEventListener('pointerup', end);
     zone.addEventListener('pointercancel', end);
