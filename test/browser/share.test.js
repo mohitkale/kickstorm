@@ -31,14 +31,19 @@ async function scoreGoal(t, view, setup = '') {
     m.teams[1].keeper.pos.set(20, 0, 20);
     k.ball.place(42, 0);
     k.ball.kick(20, 1, 0, 0, striker);
+    // fast-forward through the celebration, without drawing it
+    for (let i = 0; i < 200 && m.state !== 'replay'; i++) k.simulate(0.1);
   })()`);
-  await page.until("__kickstorm.match.state === 'replay'", 60);
+  assert.equal(await page.evaluate('__kickstorm.match.state'), 'replay');
+  // the button appears with the replay
+  await page.until("document.querySelector('#btn-share-goal').getBoundingClientRect().width > 0");
   return page;
 }
 
 const shared = (name) => `(({ name, type, size }) => ({ name, type, size }))(__kickstorm.share.${name})`;
 
-describe('share a goal', { concurrency: true }, () => {
+// two at a time: without a graphics card each Chrome keeps several processor cores busy
+describe('share a goal', { concurrency: 2 }, () => {
   test('laptop: the replay becomes a video, then the match goes on', async (t) => {
     const page = await scoreGoal(t, { width: 1280, height: 720 });
     await page.click('#btn-share-goal');

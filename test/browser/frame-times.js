@@ -77,6 +77,7 @@ try {
   await page.click('#btn-share-goal');
   await measure('replay, recording', () => page.until('!__kickstorm.share.job', 30));
   await page.until('!!__kickstorm.share.file');
+  await page.until("document.querySelector('#share-video').readyState > 0");
   const clip = await page.evaluate("({ type: __kickstorm.share.file.type, kB: Math.round(__kickstorm.share.file.size / 1000), seconds: document.querySelector('#share-video').duration })");
   await page.click('#btn-share-close');
   await page.until("__kickstorm.match.state === 'play'");
