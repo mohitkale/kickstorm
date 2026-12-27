@@ -6,7 +6,7 @@
 
 - [ ] Phone-sized viewport (e.g. 844 x 390) with touch
 - [ ] Laptop-sized viewport with keyboard
-- [ ] `npm run build` succeeds
+- [ ] `npm test` and `npm run test:browser` pass
 
 ## Screenshots or clip (for visual or gameplay changes)
 
