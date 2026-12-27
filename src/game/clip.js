@@ -15,9 +15,14 @@ export function pickVideoType(isSupported) {
   return VIDEO_TYPES.find((t) => isSupported(t)) || null;
 }
 
-export function canRecordVideo() {
-  return typeof MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream && !!pickVideoType((t) => MediaRecorder.isTypeSupported(t));
+// The type to record with here, or null if this browser cannot record a canvas. `failed` holds
+// containers that said they were supported and then did not work, such as a busy MP4 encoder.
+export function recordingType(failed = new Set()) {
+  if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) return null;
+  return pickVideoType((t) => !failed.has(container(t)) && MediaRecorder.isTypeSupported(t));
 }
+
+export const container = (type) => type.split(';')[0];
 
 export function clipSeconds(frameCount) {
   const play = Math.max(0, frameCount - 1) / RECORD_HZ;
@@ -32,6 +37,9 @@ export function replayStepAt(t, frameCount) {
   const s = t < fast ? t : fast + (t - fast) * SLOWMO;
   return Math.min(play, Math.max(0, s)) * RECORD_HZ;
 }
+
+// The still: a moment before the ball crosses the line, with the shot and the net both in view.
+export const photoStep = (frameCount) => Math.max(0, frameCount - 1 - 9);
 
 // 16:9 on a wide screen, 9:16 on a phone held upright.
 export function clipSize(portrait, quality) {
@@ -104,16 +112,21 @@ export const toImage = (canvas) => new Promise((resolve) => canvas.toBlob(resolv
 
 // Records what is drawn on a canvas until stop() is called.
 export class CanvasRecorder {
-  constructor(canvas) {
-    this.type = pickVideoType((t) => MediaRecorder.isTypeSupported(t));
+  constructor(canvas, type) {
+    this.type = type;
+    this.started = this.failed = false;
     this.stream = canvas.captureStream(CLIP_FPS);
     this.recorder = new MediaRecorder(this.stream, { mimeType: this.type, videoBitsPerSecond: canvas.width * canvas.height > 6e5 ? 6e6 : 3.5e6 });
     this.chunks = [];
     this.done = new Promise((resolve, reject) => {
       this.recorder.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
-      this.recorder.onerror = (e) => reject(e.error || new Error('recording failed'));
+      this.recorder.onstart = () => (this.started = true);
+      this.recorder.onerror = (e) => {
+        this.failed = true;
+        reject(e.error || new Error('recording failed'));
+      };
       this.recorder.onstop = () => {
-        const blob = new Blob(this.chunks, { type: this.type.split(';')[0] });
+        const blob = new Blob(this.chunks, { type: container(this.type) });
         if (blob.size) resolve(blob);
         else reject(new Error('the recording is empty'));
       };

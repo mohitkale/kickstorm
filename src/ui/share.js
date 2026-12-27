@@ -1,4 +1,4 @@
-import { canRecordVideo, clipCaption, clipFileName, clipSeconds, clipSize, CanvasRecorder, CLIP_FPS, drawOverlay, replayStepAt, toImage } from '../game/clip.js';
+import { CanvasRecorder, CLIP_FPS, clipCaption, clipFileName, clipSeconds, clipSize, container, drawOverlay, photoStep, recordingType, replayStepAt, toImage } from '../game/clip.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -12,6 +12,7 @@ export class ShareCard {
     this.progress = $('#share-progress');
     this.run = 0; // goes up on every open and close, so late results of an old clip are dropped
     this.job = null;
+    this.failed = new Set(); // video containers that did not work on this device
     $('#btn-share-send').addEventListener('click', () => this.send());
     $('#btn-share-save').addEventListener('click', () => this.save(this.file));
     $('#btn-share-photo').addEventListener('click', () => this.save(this.photo));
@@ -42,12 +43,19 @@ export class ShareCard {
     $('#share-who').textContent = clipCaption(goal);
     this.progress.style.width = '0%';
     $('#share').classList.remove('hidden');
-    this.stage.begin(goal, w, h);
-    this.job = { start: 0, drawn: 0, total: clipSeconds(goal.frames.length), recorder: null };
-    if (canRecordVideo()) {
+    this.make();
+  }
+
+  // Play the replay once and record it, or go straight to the picture if nothing here can record.
+  make() {
+    const { goal, canvas } = this;
+    this.stage.begin(goal, canvas.width, canvas.height);
+    this.job = { opened: performance.now(), start: 0, drawn: 0, total: clipSeconds(goal.frames.length), recorder: null };
+    const type = recordingType(this.failed);
+    if (type) {
       this.paint(0, 1 / CLIP_FPS);
       try {
-        this.job.recorder = new CanvasRecorder(this.canvas);
+        this.job.recorder = new CanvasRecorder(canvas, type);
         this.status.textContent = 'Making your clip...';
       } catch (e) {
         console.info('Clip recording is not available here, making a picture instead', e);
@@ -67,7 +75,12 @@ export class ShareCard {
   update(now = performance.now()) {
     const j = this.job;
     if (!j) return;
-    if (!j.start) j.start = j.drawn = now;
+    if (j.recorder.failed) return void this.finish(true);
+    if (!j.start) {
+      // the encoder can take most of a second to get going: hold the first frame, briefly
+      if (!j.recorder.started && now - j.opened < 500) return this.paint(0, 1 / CLIP_FPS);
+      j.start = j.drawn = now;
+    }
     const t = (now - j.start) / 1000;
     if (t >= j.total) return void this.finish(true);
     const since = (now - j.drawn) / 1000;
@@ -81,18 +94,20 @@ export class ShareCard {
     const { recorder } = this.job;
     const run = this.run;
     this.job = null;
-    // the picture: the ball crossing the line, with the camera settled
-    const last = this.goal.frames.length - 1;
-    let video = null;
     const recorded = recorder ? recorder.stop() : null;
-    for (let i = 0; i < 3; i++) this.paint(last, 1);
+    // three long steps let the camera settle on the picture
+    for (let i = 0; i < 3; i++) this.paint(photoStep(this.goal.frames.length), 1);
     this.stage.end();
     const picture = toImage(this.canvas);
+    let video = null;
     if (recorded && complete) {
       try {
         video = await recorded;
       } catch (e) {
-        console.info('Clip recording failed, using a picture instead', e);
+        console.info(`Recording ${recorder.type} failed`, e);
+        this.failed.add(container(recorder.type));
+        if (run !== this.run) return;
+        if (recordingType(this.failed)) return this.make(); // once more in another format
       }
     }
     const photo = await picture;
@@ -112,7 +127,7 @@ export class ShareCard {
       this.canvas.classList.add('hidden');
       this.video.play().catch(() => {});
       this.status.textContent = 'Your clip is ready.';
-    } else this.status.textContent = recorder ? 'The video was interrupted, but here is a picture.' : 'This browser cannot record video, so here is a picture.';
+    } else this.status.textContent = recorder ? 'The video did not work this time, but here is a picture.' : 'This browser cannot record video, so here is a picture.';
     const canShare = !!navigator.canShare && navigator.canShare({ files: [this.file] });
     $('#btn-share-send').classList.toggle('hidden', !canShare);
     $('#btn-share-save').textContent = video ? 'Save video' : 'Save picture';

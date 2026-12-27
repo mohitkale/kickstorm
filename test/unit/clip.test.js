@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEAMS } from '../../src/core/constants.js';
-import { VIDEO_TYPES, canRecordVideo, clipCaption, clipFileName, clipSeconds, clipSize, pickVideoType, replayStepAt } from '../../src/game/clip.js';
+import { VIDEO_TYPES, clipCaption, clipFileName, clipSeconds, clipSize, photoStep, pickVideoType, recordingType, replayStepAt } from '../../src/game/clip.js';
 
 const goal = { home: TEAMS[0], away: TEAMS[1], team: TEAMS[0], score: [2, 1], number: 10, clock: "67'" };
 
@@ -12,7 +12,7 @@ test('MP4 is chosen over WebM, and WebM over nothing', () => {
   assert.ok(VIDEO_TYPES.length);
 });
 
-test('a browser with no MediaRecorder gets the picture', () => assert.equal(canRecordVideo(), false));
+test('a browser with no MediaRecorder gets the picture', () => assert.equal(recordingType(), null));
 
 test('a full six-second replay makes a clip of about nine seconds', () => {
   assert.ok(Math.abs(clipSeconds(180) - 9) < 0.1);
@@ -29,6 +29,11 @@ test('the clip starts at the first frame, never goes back, and ends on the last'
     }
     assert.ok(Math.abs(prev - (n - 1)) < 1e-6, `${n} frames end on ${prev}`);
   }
+});
+
+test('the picture is taken just before the end, even of a short replay', () => {
+  assert.equal(photoStep(180), 170);
+  assert.equal(photoStep(5), 0);
 });
 
 test('the clip is upright on an upright phone and smaller on slow devices', () => {

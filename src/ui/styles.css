@@ -352,3 +352,12 @@ body.portrait.touch .share-goal { bottom: 240px; }
   #share .share-view { grid-column: 1; grid-row: 1 / span 9; align-self: center; }
   #share .cta, #share .secondary { margin-top: 6px; padding: 9px; font-size: 15px; }
 }
+.ft-more { display: flex; gap: 8px; }
+#fulltime .menu-card { margin: auto; }
+@media (max-height: 460px) {
+  #fulltime .ft-score { margin: 0; }
+  #fulltime .ft-score b { font-size: 36px; }
+  #fulltime .ft-result { margin-bottom: 4px; }
+  #fulltime .ft-stats { margin-bottom: 4px; font-size: 13px; }
+  #fulltime .ft-stats td { padding: 2px 5px; }
+}
