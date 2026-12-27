@@ -41,6 +41,8 @@ describe('start-up', () => {
     t.after(chrome.close);
     const page = await chrome.newPage({ width: 844, height: 390, touch: true });
     await page.goto(`${url}?quality=low`);
+    // until the stylesheet has loaded, everything hidden still counts as shown
+    await page.until("document.querySelector('#no-webgl') && document.readyState === 'complete'");
     await page.until(shown('#no-webgl'));
     assert.match(await page.evaluate("document.querySelector('#no-webgl').innerText"), /WebGL/);
     assert.equal(await page.evaluate(shown('#loading .spinner')), false, 'nothing looks like it is still loading');
