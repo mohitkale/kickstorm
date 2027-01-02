@@ -23,8 +23,11 @@ test('the clock waits for the kick-off', () => {
   assert.equal(m.time, 0);
   runUntil(m, () => m.state === 'play', 5);
   assert.equal(m.time, 0);
+  // it keeps waiting until the kick-off is actually taken, then runs
+  runUntil(m, () => !m.restart, 12);
+  assert.ok(m.time <= DT);
   run(m, 1);
-  assert.ok(Math.abs(m.time - 1) < DT);
+  assert.ok(Math.abs(m.time - 1) < 2 * DT);
 });
 
 test('the clock stops while a goal is celebrated', () => {

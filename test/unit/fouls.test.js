@@ -42,13 +42,13 @@ test('a foul in the box is a penalty; just outside it is not', () => {
   assert.equal(eventsOf(outside, 'foul')[0].penalty, false);
 });
 
-test('a hard foul is a yellow card, and the next one is a second yellow', () => {
+test('a hard foul is a yellow card; arcade rules book a player only once', () => {
   const m = inPlay();
   foulAt(m, 0, 0, true);
   assert.equal(eventsOf(m, 'foul')[0].card, 'yellow');
   m.toState('play');
   foulAt(m, 0, 0, true);
-  assert.equal(eventsOf(m, 'foul')[1].card, 'second');
+  assert.equal(eventsOf(m, 'foul')[1].card, null);
 });
 
 test('a slide from behind is a foul; a slide against a skill move misses', () => {

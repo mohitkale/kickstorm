@@ -58,9 +58,10 @@
         <div id="hint"></div>
         <div id="power"><i></i><span>POWER</span></div>
         <div id="stamina"><i></i></div>
-        <div id="shootout" class="hidden"><div class="row" data-team="0"><b class="n"></b><span class="dots"></span></div><div class="row" data-team="1"><b class="n"></b><span class="dots"></span></div></div>
+        <div id="shootout" class="hidden"><div class="row" data-team="0"><b class="n"></b><span class="dots"></span><b class="c">0</b></div><div class="row" data-team="1"><b class="n"></b><span class="dots"></span><b class="c">0</b></div></div>
         <div id="weather-tag"></div>
-        <div id="letterbox" class="hidden"><div class="bar top"></div><div class="bar bottom"></div><div class="tag">REPLAY</div><button id="btn-share-goal" class="share-goal">Share this goal<span class="cap desktop-only">V</span></button></div>
+        <div id="letterbox" class="hidden"><div class="bar top"></div><div class="bar bottom"></div><div class="tag">REPLAY</div><div class="skip"><span class="touch-only">Tap to skip</span><span class="desktop-only">Press any key to skip</span></div><button id="btn-share-goal" class="share-goal">Share this goal<span class="cap desktop-only">V</span></button></div>
+        <div id="trophy-pop"><i></i><div><em>Trophy unlocked</em><b></b><span></span></div></div>
         <div id="goal-banner" class="hidden"><div class="word">GOAL!</div><div class="who"></div></div>
 
         <div id="touch" class="hidden">
@@ -111,7 +112,8 @@
           </div>
 
           <button id="btn-play" class="cta">KICK OFF</button>
-          <div class="links"><button id="btn-train" class="link strong">Training</button><button id="btn-howto" class="link">How to play</button><button id="btn-settings" class="link">Settings</button></div>
+          <div class="links"><button id="btn-train" class="link strong">Training</button><button id="btn-trophies" class="link">Trophies</button><button id="btn-howto" class="link">How to play</button><button id="btn-settings" class="link">Settings</button></div>
+          <div id="menu-record" class="hidden"><span class="rec"></span><span class="sep">·</span><i class="st"></i><span class="stars"></span><span class="sep">·</span><i class="cupi"></i><span class="tro"></span></div>
         </div>
       </div>
 
@@ -119,7 +121,7 @@
         <div class="menu-card narrow">
           <h2>How to play</h2>
           <div class="cols">
-            <div>
+            <div class="touch-only">
               <h3>Phone / tablet</h3>
               <ul>
                 <li><b>Left thumb</b> anywhere: move</li>
@@ -127,16 +129,16 @@
                 <li><b>PASS</b>: tap for a ground pass, hold for a lofted ball or cross</li>
                 <li><b>SKILL</b>: spin past defenders. Hold it while shooting to curl it.</li>
                 <li><b>Sprint</b>: push your thumb all the way to the edge of the ring</li>
-                <li>Defending: <b>SHOOT</b> = tackle, <b>SKILL</b> = slide, <b>PASS</b> = switch player</li>
-                <li>Facing a penalty: point the stick left or right and tap any button to dive</li>
+                <li>Defending: the buttons change to <b>TACKLE</b>, <b>SLIDE</b> and <b>SWITCH</b> (take over the player nearest the ball)</li>
+                <li>Facing a penalty: point the stick left or right and tap <b>DIVE</b></li>
               </ul>
             </div>
-            <div>
+            <div class="desktop-only">
               <h3>Keyboard / gamepad</h3>
               <ul>
                 <li><b>WASD</b> or <b>arrows</b>: move</li>
                 <li><b>K</b> or <b>X</b>: shoot / tackle</li>
-                <li><b>J</b> or <b>Z</b>: pass / switch</li>
+                <li><b>J</b> or <b>Z</b>: pass</li>
                 <li><b>L</b> or <b>C</b>: skill / slide</li>
                 <li><b>Shift</b>: sprint, <b>Q</b> or <b>Space</b>: switch</li>
                 <li>Gamepad: A pass, B shoot, X skill, RB sprint</li>
@@ -145,7 +147,7 @@
             </div>
           </div>
           <p class="tip">Tip: take your thumb off the stick while defending and your player closes down the ball for you. Sprinting tires players out, and tackles from behind give away free kicks and penalties.</p>
-          <button class="cta" data-close="howto">Got it</button>
+          <div class="sticky-cta"><button class="cta" data-close="howto">Got it</button></div>
         </div>
       </div>
 
@@ -171,8 +173,15 @@
             <div class="krow"><span class="cap wide">SKILL</span><b>Skill</b><em>spin past a defender</em></div>
             <div class="krow sub">Without the ball the buttons become TACKLE, SLIDE and SWITCH</div>
           </div>
-          <p class="tip">Penalties: aim with the stick and hold shoot. As the keeper, point left or right and press any button to dive.</p>
-          <button id="btn-controls-ok" class="cta">Got it, kick off</button>
+          <div class="keys pens-keys">
+            <div class="krow"><b>Taking a penalty</b><em class="desktop-only">aim with <span class="cap">A</span> / <span class="cap">D</span>, hold <span class="cap">K</span> for power and let go. The corners are harder to hit</em><em class="touch-only">point the stick left or right, hold SHOOT for power and let go. The corners are harder to hit</em></div>
+            <div class="krow"><b>In goal</b><em class="desktop-only">hold <span class="cap">A</span> or <span class="cap">D</span> and press <span class="cap">K</span> to dive that way, or just press <span class="cap">K</span> to stay in the middle</em><em class="touch-only">point the stick left or right and tap DIVE, or tap DIVE with no stick to stay in the middle</em></div>
+            <div class="krow sub">Five kicks each, then sudden death</div>
+          </div>
+          <p class="tip desktop-only solo-tip">Penalties: aim with A / D and hold K to shoot. As the keeper, hold A or D and press K to dive.</p>
+          <p class="tip desktop-only duo-tip">Penalties: aim left or right and hold your shoot key (P1 G, P2 .). In goal, hold a direction and press shoot to dive.</p>
+          <p class="tip touch-only">Penalties: aim with the stick and hold SHOOT. As the keeper, point left or right and tap DIVE.</p>
+          <div class="sticky-cta"><button id="btn-controls-ok" class="cta">Got it, kick off</button></div>
         </div>
       </div>
 
@@ -229,7 +238,7 @@
             <label>Sound</label>
             <div class="seg" data-set="volume"><button data-v="0">Off</button><button data-v="0.5">Low</button><button data-v="1">Full</button></div>
           </div>
-          <button class="cta" data-close="settings">Done</button>
+          <div class="sticky-cta"><button class="cta" data-close="settings">Done</button></div>
         </div>
       </div>
 
@@ -239,8 +248,10 @@
           <h2 class="cup-title"></h2>
           <div class="bracket"></div>
           <p class="cup-msg"></p>
+          <div class="sticky-cta">
           <button id="btn-cup-next" class="cta">Play the final</button>
           <button id="btn-cup-menu" class="secondary">Main menu</button>
+          </div>
         </div>
       </div>
 
@@ -254,17 +265,32 @@
         </div>
       </div>
 
+      <div id="trophies" class="screen hidden">
+        <div class="menu-card narrow">
+          <h2>Trophies</h2>
+          <p class="count"></p>
+          <div class="list"></div>
+          <div class="sticky-cta"><button class="cta" data-close="trophies">Done</button></div>
+        </div>
+      </div>
+
       <div id="fulltime" class="screen hidden">
         <div class="menu-card narrow">
           <div class="ft-tag">FULL TIME</div>
           <div class="ft-score"><span class="h"></span><b></b><span class="a"></span></div>
           <div class="ft-pens"></div>
           <div class="ft-result"></div>
+          <div class="ft-stars"></div>
+          <div class="ft-scorers"></div>
+          <div class="ft-potm"></div>
+          <div class="ft-new"></div>
           <table class="ft-stats"></table>
+          <div class="sticky-cta">
           <button id="btn-again" class="cta">Play again</button>
           <div class="ft-more">
             <button id="btn-share-last" class="secondary hidden">Share your last goal</button>
             <button id="btn-menu" class="secondary">Main menu</button>
+          </div>
           </div>
         </div>
       </div>

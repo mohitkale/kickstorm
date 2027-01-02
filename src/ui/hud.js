@@ -39,8 +39,13 @@ export class Hud {
     this.staminaEl.classList.toggle('low', v < 0.2);
   }
 
+  // shown for a few seconds at kick-off as part of the match intro, then it fades away
   weather(text) {
-    this.weatherEl.textContent = text || '';
+    const el = this.weatherEl;
+    el.textContent = text || '';
+    el.classList.remove('show');
+    void el.offsetWidth;
+    if (text) el.classList.add('show');
   }
 
   shootout(kicks, teams) {
@@ -59,6 +64,7 @@ export class Hud {
         html += `<i class="${k === undefined ? '' : k ? 'g' : 'm'}"></i>`;
       }
       row.querySelector('.dots').innerHTML = html;
+      row.querySelector('.c').textContent = kicks[t].filter(Boolean).length;
     }
   }
 
@@ -88,7 +94,15 @@ export class Hud {
     if (this.clockEl.textContent !== t) this.clockEl.textContent = t;
   }
 
-  toast(text) {
+  // cooldown: the same pop-up is not repeated within that many milliseconds
+  toast(text, cooldown = 0) {
+    const now = performance.now();
+    this._toastAt = this._toastAt || new Map();
+    if (cooldown && now - (this._toastAt.get(text) || -1e9) < cooldown) return;
+    this._toastAt.set(text, now);
+    // a big callout is on screen: small pop-ups wait their turn (they are dropped, not stacked)
+    if (this._calloutUntil > now && this._calloutPri >= 2) return;
+    if (document.body.classList.contains('celebrating')) return;
     const el = this.toastEl;
     el.textContent = text;
     el.classList.remove('show');
@@ -102,6 +116,10 @@ export class Hud {
   callout(text, priority = 1) {
     const now = performance.now();
     if (this._calloutUntil > now && priority < this._calloutPri) return;
+    // the same line twice in a row (a parry, then the rebound) says it once
+    if (text === this._lastCallout && now - this._lastCalloutT < 3000 && priority < 3) return;
+    this._lastCallout = text;
+    this._lastCalloutT = now;
     this._calloutPri = priority;
     this._calloutUntil = now + 1500;
     const el = this.calloutEl;
@@ -156,6 +174,7 @@ export class Hud {
 
   replay(on) {
     this.letterbox.classList.toggle('hidden', !on);
+    document.body.classList.toggle('replaying', !!on);
   }
 
   // Button labels follow the situation: attack vs defence.
@@ -164,10 +183,14 @@ export class Hud {
     this.mode = mode;
     const def = mode === 'defend' || mode === 'keeper';
     const keeper = mode === 'keeper';
+    const pen = mode === 'penalty';
     this.labels.shoot.textContent = keeper ? 'DIVE' : def ? 'TACKLE' : 'SHOOT';
-    this.labels.pass.textContent = keeper ? 'DIVE' : def ? 'SWITCH' : 'PASS';
-    this.labels.skill.textContent = keeper ? 'DIVE' : def ? 'SLIDE' : 'SKILL';
+    this.labels.pass.textContent = def ? 'SWITCH' : 'PASS';
+    this.labels.skill.textContent = def ? 'SLIDE' : 'SKILL';
     for (const k of Object.keys(this.labels)) this.labels[k].parentElement.classList.toggle('def', def);
+    // at a penalty only one button matters: SHOOT for the taker, DIVE for the keeper
+    this.labels.pass.parentElement.classList.toggle('gone', keeper || pen);
+    this.labels.skill.parentElement.classList.toggle('gone', keeper || pen);
   }
 
   minimap(match) {

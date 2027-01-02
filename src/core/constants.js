@@ -74,3 +74,11 @@ export const DIFFICULTY = {
   normal: { speed: 0.95, react: 0.26, accuracy: 0.78, keeper: 0.74, press: 0.9 },
   hard: { speed: 1.02, react: 0.15, accuracy: 0.9, keeper: 0.88, press: 1.05 },
 };
+
+// Surnames for the squads (made up for the game's fictional teams; common names from around the world)
+export const SURNAMES = [
+  'Okafor', 'Silva', 'Novak', 'Haddad', 'Mensah', 'Kovac', 'Ramos', 'Tanaka', 'Osei', 'Moreau', 'Becker', 'Rossi', 'Kaya', 'Dubois', 'Ivanov',
+  'Nakamura', 'Fofana', 'Castro', 'Lindqvist', 'Murphy', 'Adeyemi', 'Costa', 'Petrov', 'Jansen', 'Sato', 'Diallo', 'Herrera', 'Nowak', 'Kim',
+  'Bakari', 'Lopes', 'Varga', 'Sharma', 'Eriksen', 'Mendes', 'Popescu', 'Achterberg', 'Kamara', 'Torres', 'Yilmaz', 'Park', 'Nkosi', 'Reyes',
+  'Horvat', 'Iqbal', 'Laurent', 'Gomez', 'Boateng', 'Ferreira', 'Hansen', 'Castillo', 'Abara', 'Mori', 'Santos', 'Keller', 'Duarte', 'Rahman',
+];

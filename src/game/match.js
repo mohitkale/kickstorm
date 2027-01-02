@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PITCH, PLAYER, BALL, FORMATIONS, DIFFICULTY } from '../core/constants.js';
+import { PITCH, PLAYER, BALL, FORMATIONS, DIFFICULTY, TEAMS, SURNAMES } from '../core/constants.js';
 import { clamp, rand, pick, dist2, angleDiff } from '../core/util.js';
 import { Player } from '../actors/player.js';
 import { seek, interceptPoint, formationTarget, carrierDecision, dribbleDir, randomAimZ, aiClock } from './ai.js';
@@ -13,7 +13,8 @@ export class Match {
   constructor(ctx, opts) {
     this.ctx = ctx; // { scene, ball, goals, sound, fx, stadium, hud, camera }
     this.opts = opts;
-    this.diff = DIFFICULTY[opts.difficulty] || DIFFICULTY.normal;
+    this.diffBase = DIFFICULTY[opts.difficulty] || DIFFICULTY.normal;
+    this.diff = this.diffBase;
     this.size = opts.size || 7;
     this.duration = opts.duration || 180; // real seconds for the whole match
     this.time = 0; // game clock in real seconds
@@ -51,6 +52,9 @@ export class Match {
         team.players.push(pl);
       });
       team.keeper = team.players[0];
+      // each club always fields the same squad names
+      const ci = Math.max(0, TEAMS.findIndex((t) => t.id === kits[ti].id));
+      team.players.forEach((p, i) => (p.name = SURNAMES[(ci * 11 + i * 7) % SURNAMES.length]));
       return team;
     });
     // team 0 defends the left goal (x<0)
@@ -99,12 +103,18 @@ export class Match {
       });
     }
     const kt = this.teams[teamIndex];
+    // the other team waits outside the centre circle, in its own half (the half its goal is in)
+    for (const p of this.other(kt).players) {
+      if (p.pos.x * kt.dir < 0.5) p.pos.x = kt.dir * Math.max(0.5, Math.abs(p.pos.x));
+      const d = Math.hypot(p.pos.x, p.pos.z);
+      if (d < 9.6) p.pos.set((p.pos.x / d) * 9.8, 0, (p.pos.z / d) * 9.8);
+    }
     const taker = kt.players[kt.players.length - 1];
     taker.pos.set(-kt.dir * 0.6, 0, 0);
     const mate = kt.players[kt.players.length - 2];
     mate.pos.set(-kt.dir * 1.5, 0, 3);
     ball.owner = taker;
-    this.restart = { type: 'kickoff', team: kt, taker, wait: kt.human ? 99 : 1.2 };
+    this.restart = { type: 'kickoff', team: kt, taker, wait: kt.human ? 10 : 1.2 };
     for (const t of this.teams) if (t.human) t.active = t === kt ? taker : t.players[this.size - 1];
   }
 
@@ -261,9 +271,11 @@ export class Match {
       const d = dist2(o.pos.x, o.pos.z, p.pos.x, p.pos.z);
       if (d < 2.5) pressure += (2.5 - d) / 2.5;
     }
-    const a = clamp(acc - pressure * 0.12, 0.3, 0.98);
-    const v = shotVelocity(this.ball, goalX, aimZ, power, a, curl);
+    let a = clamp(acc - pressure * 0.12, 0.3, 0.98);
     const isPen = this.restart && this.restart.type === 'penalty';
+    // penalties: the closer to the post, the bigger the risk of missing
+    if (isPen) a -= Math.max(0, Math.abs(aimZ) - 0.75) * 0.7;
+    const v = shotVelocity(this.ball, goalX, aimZ, power, a, curl);
     this.doKick(p, v, 'shoot', power);
     if (isPen) p.pendingKick.penalty = true;
   }
@@ -376,7 +388,9 @@ export class Match {
     for (const t of this.teams) t.ctl.switchCooldown -= dt;
     switch (this.state) {
       case 'intro':
-        if (this.stateT > 3.2 || (input.anyPressed && this.humans.length)) this.toState(this.opts.mode === 'shootout' ? 'shootout' : 'kickoff');
+        // the penalties mode goes straight to the first kick
+        if (this.opts.mode === 'shootout') this.toState('shootout');
+        else if (this.stateT > 3.2 || (input.anyPressed && this.humans.length)) this.toState('kickoff');
         break;
       case 'kickoff':
         if (this.stateT > 0.6) {
@@ -385,7 +399,8 @@ export class Match {
         }
         break;
       case 'play':
-        this.time += dt;
+        // the clock waits for the kick-off to be taken
+        if (!(this.restart && this.restart.type === 'kickoff')) this.time += dt;
         this.updatePlay(dt, input);
         if (this.time >= this.duration && !this.goldenGoal && this.state === 'play') {
           if (this.score[0] === this.score[1] && this.opts.penaltiesOnDraw) this.startShootout();
@@ -413,11 +428,11 @@ export class Match {
         this.updateCelebration(dt);
         // in training the drill decides what happens next (no replay, no kick-off)
         if (this.opts.training) break;
-        if (this.stateT > 3.6 || (this.stateT > 1.2 && input.anyPressed)) this.toState(this.replay.length > 30 ? 'replay' : 'post');
+        if (this.stateT > 3.2 || (this.stateT > 0.9 && (input.anyPressed || this.skipRequested))) this.toState(this.replay.length > 30 ? 'replay' : 'post');
         break;
       case 'replay':
-        this.replayStep += dt * 30 * 0.55;
-        if (this.replayStep >= this.replay.length - 1 || (this.stateT > 0.6 && input.anyPressed)) this.toState('post');
+        this.replayStep += dt * 30 * (this.replaySpeed || 0.6);
+        if (this.replayStep >= this.replayFrozen.length - 1 || (this.stateT > 0.4 && (input.anyPressed || this.skipRequested))) this.toState('post');
         break;
       case 'post':
         if (this.goldenGoal) {
@@ -437,11 +452,15 @@ export class Match {
 
   toState(s) {
     const prev = this.state;
+    this.skipRequested = false;
     this.state = s;
     this.stateT = 0;
     if (s === 'replay') {
+      // your goals get a 4 s slow-motion replay; a goal you let in gets a quick 2.5 s look
+      const conceded = this.teams[this.lastConcede] && this.teams[this.lastConcede].human && !this.teams[1 - this.lastConcede].human;
+      this.replaySpeed = conceded ? 0.8 : 0.6;
+      this.replayFrozen = this.replay.slice(-Math.round((conceded ? 2.5 : 4) * 30));
       this.replayStep = 0;
-      this.replayFrozen = this.replay.slice();
       this.emit('replayStart');
     }
     if (prev === 'replay') this.emit('replayEnd');
@@ -782,6 +801,11 @@ export class Match {
     for (const team of this.teams) {
       // training drills hold a team still (the keeper still keeps goal)
       for (const p of team.players) if (p.benched) p.desired.set(0, 0, 0);
+      // until the kick-off is taken, everyone holds their place (nobody steals it off the spot)
+      if (this.restart && this.restart.type === 'kickoff') {
+        for (const p of team.players) if (!(team.human && p === team.active)) p.desired.set(0, 0, 0);
+        continue;
+      }
       if (team.frozen) {
         for (const p of team.players) if (!p.isKeeper && !(team.human && p === team.active) && !p.busy) p.desired.set(0, 0, 0);
         continue;
@@ -1217,6 +1241,7 @@ export class Match {
     this.lastConcede = 1 - team.index;
     const shot = this.pendingShot;
     this.emit('goal', { team: team.index, scorer, from: shot ? shot.from : 10, power: shot ? shot.power : 0.5, header: shot && shot.header, ownGoal: ball.lastTouch && ball.lastTouch.team !== team });
+    this.adaptDifficulty();
     this.pendingShot = null;
     this.restart = null;
     // celebrations
@@ -1304,9 +1329,10 @@ export class Match {
     victim.controlCooldown = 1.2;
     this.fouls[offender.team.index]++;
     let card = null;
-    if (hard || Math.random() < 0.18) {
-      offender.yellow = (offender.yellow || 0) + 1;
-      card = offender.yellow >= 2 ? 'second' : 'yellow';
+    // arcade rules: one booking per player, nobody is sent off
+    if (!offender.yellow && (hard || Math.random() < 0.18)) {
+      offender.yellow = 1;
+      card = 'yellow';
     }
     const team = victim.team;
     const x = clamp(victim.pos.x, -PITCH.halfL + 1, PITCH.halfL - 1);
@@ -1413,8 +1439,11 @@ export class Match {
     else guess = Math.random() < 0.18 ? 0 : Math.random() < 0.5 ? -1 : 1;
     if (guess === null || guess === undefined) return;
     const right = guess === 0 ? Math.abs(zc) < 1.1 : Math.sign(zc) === guess && Math.abs(zc) > 0.6;
-    const reachable = Math.abs(zc) < (def.human ? 3.4 : 3.1) && yc < 2.3;
-    const save = right && reachable && Math.random() < (def.human ? 0.85 : 0.7 * this.diff.keeper + 0.15);
+    const reachable = Math.abs(zc) < 3.6 && yc < 2.4;
+    // a keeper who guesses right stops most central kicks, fewer tucked in by the post
+    const nearPost = clamp((Math.abs(zc) - 2.1) / 1.5, 0, 1);
+    const base = def.human ? 0.7 : 0.55 * this.diff.keeper + 0.15;
+    const save = right && reachable && Math.random() < base * (1 - 0.65 * nearPost);
     if (guess === 0) {
       k.setState('catch', 0.7);
       if (save) this.scheduleCatch(k, def);
@@ -1525,6 +1554,34 @@ export class Match {
     }
     if (na === nb && a !== b) return a > b ? 0 : 1;
     return -1;
+  }
+
+  // A gentle hand on the scales against the computer: if you fall two behind the CPU eases off a
+  // little, and if you run away with it, it tightens up. Never more than part of a level either way.
+  adaptDifficulty() {
+    if (this.humans.length !== 1) return;
+    const u = this.userTeam;
+    const lead = this.score[u] - this.score[1 - u];
+    const order = ['easy', 'normal', 'hard'];
+    const i = order.indexOf(this.opts.difficulty);
+    let toward = null;
+    let t = 0;
+    if (lead <= -2 && i > 0) {
+      toward = DIFFICULTY[order[i - 1]];
+      t = Math.min(0.6, 0.3 * (-lead - 1));
+    } else if (lead <= -2) {
+      // already on Easy: soften it further
+      toward = { speed: 0.8, react: 0.55, accuracy: 0.5, keeper: 0.45, press: 0.6 };
+      t = Math.min(0.6, 0.3 * (-lead - 1));
+    } else if (lead >= 3 && i < 2) {
+      toward = DIFFICULTY[order[i + 1]];
+      t = Math.min(0.5, 0.25 * (lead - 2));
+    }
+    const b = this.diffBase;
+    const d = {};
+    for (const k of Object.keys(b)) d[k] = toward ? b[k] + (toward[k] - b[k]) * t : b[k];
+    this.diff = d;
+    for (const p of this.teams[1 - u].players) p.speedMul = d.speed;
   }
 
   winner() {

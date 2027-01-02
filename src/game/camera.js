@@ -67,7 +67,7 @@ export class CameraRig {
       }
       return false;
     };
-    for (const z of [1, 1.15, 1.3, 1.45]) {
+    for (const z of [1, 1.15, 1.3, 1.45, 1.6]) {
       if (tryFit(z)) {
         tl.copy(look);
         tp.copy(look).addScaledVector(off, z);
@@ -115,9 +115,10 @@ export class CameraRig {
       case 'intro': {
         const t = this.modeT;
         const a = -1.1 + t * 0.34;
-        const r = 44 - t * 4;
+        // portrait's tall view would show mostly crowd, so it comes in higher and steeper
+        const r = (this.portrait ? 30 : 44) - t * 4;
         tl = new THREE.Vector3(0, 0, 0);
-        tp = new THREE.Vector3(Math.sin(a) * r, 15 - t * 1.5, Math.cos(a) * r * 0.8);
+        tp = new THREE.Vector3(Math.sin(a) * r, (this.portrait ? 30 : 15) - t * 1.5, Math.cos(a) * r * 0.8);
         lam = 30;
         break;
       }
@@ -125,10 +126,15 @@ export class CameraRig {
       default: {
         if (this.portrait) {
           // portrait: look up the pitch from behind, so you attack up the screen
-          const ax = clamp(bx + 5, -PITCH.halfL + 4, PITCH.halfL - 2);
+          // near the bottom goal the camera rises and looks back at it, so the goalmouth
+          // stays above the thumbs instead of sliding under the controls
+          const low = clamp((-bx - PITCH.halfL * 0.4) / (PITCH.halfL * 0.5), 0, 1);
+          const ax = clamp(bx + 5 - low * 8, -PITCH.halfL - 1, PITCH.halfL - 2);
           const az = clamp(bz * 0.9, -PITCH.halfW + 5, PITCH.halfW - 5);
           tl = new THREE.Vector3(ax, 0.5, az);
-          tp = new THREE.Vector3(ax - 14, 12.5, az);
+          tp = new THREE.Vector3(ax - 14 + low * 3, 12.5 + low * 4, az);
+          // defending the bottom goal: keep the goalmouth itself in the clear part of the screen
+          this._goalPt = low > 0.2 ? { pos: { x: -PITCH.halfL + 1, z: clamp(bz * 0.4, -3, 3) } } : null;
           lam = 4.5 + Math.min(5, ball.vel.length() / 5);
           break;
         }
@@ -148,12 +154,44 @@ export class CameraRig {
       case 'goal': {
         const s = match.lastScorer;
         const sp = s ? s.pos : ball.pos;
-        // stay on the pitch side of the scorer so the stands are the backdrop
+        // stay on the pitch side of the scorer so the stands are the backdrop, and pick the
+        // angle with the clearest view (nobody standing between the camera and the scorer)
         const base = Math.atan2(-sp.x, -sp.z + 6);
-        const a = base + Math.sin(this.modeT * 0.5) * 0.7;
-        tl = new THREE.Vector3(sp.x, 1.1, sp.z);
-        const r = 5.5 + this.modeT * 0.4;
-        tp = new THREE.Vector3(sp.x + Math.sin(a) * r, 1.8 + this.modeT * 0.25, sp.z + Math.cos(a) * r);
+        const r = (this.portrait ? 7.5 : 5.5) + this.modeT * 0.4;
+        if (this.modeT < 0.05 || this._goalScorer !== s) {
+          this._goalScorer = s;
+          let best = 0;
+          let bestScore = -1e9;
+          for (let k = -6; k <= 6; k++) {
+            const off = k * 0.2;
+            const a = base + off;
+            const cx = sp.x + Math.sin(a) * r;
+            const cz = sp.z + Math.cos(a) * r;
+            let clear = 9;
+            if (match) {
+              for (const t of match.teams)
+                for (const p of t.players) {
+                  if (p === s) continue;
+                  // distance from p to the segment camera -> scorer
+                  const vx = sp.x - cx;
+                  const vz = sp.z - cz;
+                  const L2 = vx * vx + vz * vz || 1;
+                  const u = clamp(((p.pos.x - cx) * vx + (p.pos.z - cz) * vz) / L2, 0, 1);
+                  const d = Math.hypot(cx + vx * u - p.pos.x, cz + vz * u - p.pos.z);
+                  if (u > 0.05 && u < 0.95) clear = Math.min(clear, d);
+                }
+            }
+            const score = Math.min(clear, 2.5) - Math.abs(off) * 0.4;
+            if (score > bestScore) {
+              bestScore = score;
+              best = off;
+            }
+          }
+          this._goalAngle = base + best;
+        }
+        const a = this._goalAngle + Math.sin(this.modeT * 0.5) * 0.3;
+        tl = new THREE.Vector3(sp.x, this.portrait ? 0.9 : 1.1, sp.z);
+        tp = new THREE.Vector3(sp.x + Math.sin(a) * r, (this.portrait ? 2.6 : 1.8) + this.modeT * 0.25, sp.z + Math.cos(a) * r);
         lam = this.modeT < 0.15 ? 40 : 4;
         break;
       }
@@ -167,7 +205,8 @@ export class CameraRig {
         } else {
           // behind the goal as the ball comes in
           tl = new THREE.Vector3(bx, Math.max(0.5, ball.pos.y), bz);
-          tp = new THREE.Vector3(goalSide * (PITCH.halfL + 4.2), 2.6, bz * 0.3 + 1.2);
+          // high enough to look over the crossbar, not through it
+          tp = new THREE.Vector3(goalSide * (PITCH.halfL + 6), 3.8, bz * 0.3 + 1.2);
         }
         lam = this.modeT < 0.1 || Math.abs(prog - 0.55) < 0.02 ? 50 : 5;
         break;
@@ -182,7 +221,7 @@ export class CameraRig {
         tp = new THREE.Vector3(gx - side * (PITCH.penaltySpot + 9.5), 3.2, 1.2);
         if (!r && match && match.shootout && match.shootout.phase !== 'aim') {
           // follow the ball a little after the kick
-          tl.set(gx, Math.max(1, ball.pos.y), ball.pos.z * 0.6);
+          tl.set(gx, Math.max(1, ball.pos.y), ball.pos.z * (this.portrait ? 0.15 : 0.6));
         }
         lam = this.modeT < 0.1 ? 40 : 3;
         break;
@@ -204,7 +243,7 @@ export class CameraRig {
     }
     if ((this.mode === 'play' || !this.mode) && match && match.userTeam >= 0) {
       const you = match.teams[match.userTeam].active;
-      if (you) this._frame(tl, tp, ball.pos, you.pos, match.cameraFocus);
+      if (you) this._frame(tl, tp, ball.pos, you.pos, match.cameraFocus || (this.portrait && (this.mode === 'play' || !this.mode) ? this._goalPt : null));
     }
     if (this.snapFrames > 0) {
       // a cut: jump straight to the new shot instead of sweeping across the pitch

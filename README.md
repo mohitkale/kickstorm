@@ -29,6 +29,8 @@ Lifelike footballers, skill moves, power shots that curl, keepers that fly, a cr
 - **Weather and time of day**: day, dusk or night under the floodlights, in clear skies, rain (the ball skids) or snow (the ball slows)
 - **Full 3D stadium** with an animated crowd of thousands, Mexican waves, phone flashes, floodlights, scrolling ad boards and big screens
 - **Big goal moments**: slow motion, camera shake, confetti, fireworks, a roaring crowd and an instant replay from two angles
+- **Stars, trophies and your record**: every match against the computer earns up to three stars, names a player of the match and lists the scorers. Fifteen trophies to unlock (hat-tricks, comebacks, nutmegs, screamers, penalty saves, the cup) and a win, draw and loss record, all kept on your device
+- **Fair for newcomers**: first-timers start on Easy, and if you fall two goals behind the computer eases off a little (and tightens up if you run away with it)
 - **Share your goals**: save any goal as a short video, or send it straight from your phone. It is made on your device: no account, no upload
 - **Smart opponents**: teams press, cover, make runs in behind and pick passes; goalkeepers position, dive, catch and parry
 - **Ball physics** with air drag, curl (Magnus effect), bounces, the woodwork and springy nets that bulge
